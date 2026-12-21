@@ -13,11 +13,16 @@ import {
   Navigation,
   ShieldCheck,
   Sparkles,
+  LogOut,
+  Loader2,
+  Settings2,
 } from "lucide-react";
 import { useGeoTracking } from "@/hooks/useGeoTracking";
+import { isNativeCapacitorPlatform } from "@/services/platformAuth";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { InstallPwaBanner } from "@/components/pwa/InstallPwaBanner";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 import { formatDurationHours, formatRelativeTime, formatTime } from "@/lib/utils";
@@ -26,12 +31,15 @@ export default function EmployeeHomePage() {
   const user = useSelector((state) => state.auth.user);
   const {
     tracking,
+    isCheckingOut,
     checkInAndStartTracking,
     checkOutAndStopTracking,
     manualSyncOfflineQueue,
+    openLocationSettings,
   } = useGeoTracking();
 
   const [now, setNow] = useState(null);
+  const [confirmCheckOutOpen, setConfirmCheckOutOpen] = useState(false);
 
   useEffect(() => {
     const initialTick = setTimeout(() => setNow(new Date()), 0);
@@ -42,27 +50,36 @@ export default function EmployeeHomePage() {
     };
   }, []);
 
-  const firstName = (user?.name || "Rose").split(" ")[0];
+  const firstName = (user?.name || "Employee").split(" ")[0];
   const timeDisplay = now
     ? now.toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
         hour12: true,
       })
-    : "09:00 AM";
+    : "--:--";
 
   const dateDisplay = now
     ? `${now.toLocaleDateString("en-US", { month: "short" })} -${String(now.getDate()).padStart(
         2,
         "0"
       )} ${now.getFullYear()} - ${now.toLocaleDateString("en-US", { weekday: "long" })}`
-    : "Today";
+    : "";
 
+  // STRICT: Tapping Check-Out NEVER triggers POST /attendance/check-out directly.
+  // It ALWAYS opens the Confirmation Modal first so check-out cannot happen accidentally.
   const handleMainAttendanceTap = () => {
     if (tracking.isOnDuty) {
-      checkOutAndStopTracking();
+      setConfirmCheckOutOpen(true);
     } else {
       checkInAndStartTracking();
+    }
+  };
+
+  const handleConfirmedCheckOut = async () => {
+    const success = await checkOutAndStopTracking({ confirmed: true });
+    if (success) {
+      setConfirmCheckOutOpen(false);
     }
   };
 
@@ -73,14 +90,14 @@ export default function EmployeeHomePage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 border border-[#1B5139]/12 px-2.5 py-0.5 text-xs font-bold text-[#1B5139] shadow-xs mb-1.5">
             <Sparkles className="h-3.5 w-3.5 text-[#2E8B3D]" />
-            {tracking.isOnDuty ? "Shift Active" : "Ready for Duty"}
+            {tracking.isOnDuty ? "On Duty · Tracking Active" : "Ready for Duty"}
           </span>
           <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#14221A]">
             Hey {firstName}
           </h1>
           <p className="text-[15px] font-semibold text-[#476053] mt-0.5">
             {tracking.isOnDuty
-              ? "Live GPS location sharing is active"
+              ? "GPS tracking stays active until you confirm Check-Out"
               : "Good Morning! Mark your attendance"}
           </p>
         </div>
@@ -88,7 +105,7 @@ export default function EmployeeHomePage() {
           href="/employee/profile"
           className="transition-transform hover:scale-105 active:scale-95"
         >
-          <Avatar name={user?.name || "Rose Akter"} size="lg" online={tracking.isOnDuty} />
+          <Avatar name={user?.name || "Employee"} size="lg" online={tracking.isOnDuty} />
         </Link>
       </div>
 
@@ -104,16 +121,15 @@ export default function EmployeeHomePage() {
         <p className="mt-2 text-[15px] font-semibold text-[#4A6356]">{dateDisplay}</p>
       </div>
 
-      {/* Fancy Animated Concentric Ripple Check-In / Check-Out Button */}
+      {/* Animated Concentric Ripple Check-In / Check-Out Button */}
       <div className="animate-enter-3 flex flex-col items-center justify-center py-3">
         <button
           type="button"
           onClick={handleMainAttendanceTap}
-          disabled={tracking.trackingStatus === "requesting"}
+          disabled={tracking.trackingStatus === "requesting" || isCheckingOut}
           className="group relative flex items-center justify-center focus:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-200"
-          aria-label={tracking.isOnDuty ? "Check out and stop GPS" : "Check in and start GPS"}
+          aria-label={tracking.isOnDuty ? "Open check out confirmation" : "Check in and start GPS"}
         >
-          {/* Ambient Outward Sonar Wave Rings */}
           <span
             className={`pointer-events-none absolute h-[244px] w-[244px] rounded-full border-2 animate-ripple-sonar-1 ${
               tracking.isOnDuty ? "border-[#2E8B3D]/45" : "border-[#1B5139]/22"
@@ -179,25 +195,43 @@ export default function EmployeeHomePage() {
           </div>
         </button>
 
-        {/* Live GPS Status Card (shown only while checked in) */}
-        {tracking.isOnDuty && tracking.currentPosition && (
+        {/* Live GPS Status + Interactive Map while On Duty */}
+        {tracking.isOnDuty && (
           <div className="mt-5 w-full ft-stat-box rounded-md p-4 space-y-2.5 animate-enter-1">
             <div className="flex items-center justify-between gap-2">
               <Badge variant="success">
                 <Radio className="h-3.5 w-3.5 animate-pulse" />
-                {tracking.isOnline ? "Live GPS Active" : "Offline Queueing"}
+                {tracking.isOnline
+                  ? tracking.trackerMode === "capacitor_background"
+                    ? "Background GPS Active"
+                    : "Live GPS Active"
+                  : "Offline Queueing"}
               </Badge>
               <span className="font-heading text-sm font-bold text-[#1B5139]">
-                ±{tracking.currentPosition.accuracy}m
+                {tracking.currentPosition ? `±${tracking.currentPosition.accuracy}m` : "Locking..."}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm font-semibold text-[#476053]">
-              <span>
-                {tracking.currentPosition.lat.toFixed(5)}, {tracking.currentPosition.lng.toFixed(5)}
-              </span>
-              <span>{formatRelativeTime(tracking.lastSyncedAt)}</span>
-            </div>
+            {tracking.currentPosition && (
+              <>
+                <div className="flex items-center justify-between text-sm font-semibold text-[#476053]">
+                  <span>
+                    {tracking.currentPosition.lat.toFixed(5)},{" "}
+                    {tracking.currentPosition.lng.toFixed(5)}
+                  </span>
+                  <span>{formatRelativeTime(tracking.lastSyncedAt)}</span>
+                </div>
+
+                <div className="pt-1">
+                  <LiveMapCanvas
+                    userLocation={tracking.currentPosition}
+                    userTrail={tracking.routeTrail}
+                    heightClass="h-[195px]"
+                    compact
+                  />
+                </div>
+              </>
+            )}
 
             {(!tracking.isOnline || tracking.queuedOfflineCount > 0) && (
               <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
@@ -215,39 +249,42 @@ export default function EmployeeHomePage() {
               </div>
             )}
 
-            <div className="pt-1">
-              <LiveMapCanvas
-                userLocation={tracking.currentPosition}
-                userTrail={tracking.routeTrail}
-                heightClass="h-[195px]"
-                compact
-              />
-            </div>
-
             <p className="text-xs font-semibold text-[#4F665A] flex items-center gap-1.5 pt-2 border-t border-[#1B5139]/10">
               <ShieldCheck className="h-4 w-4 text-[#2E8B3D] shrink-0" />
               {tracking.trackerMode === "capacitor_background"
-                ? `Android background service active (every ${tracking.intervalSeconds}s until Check-Out).`
-                : `Live GPS updates every ${tracking.intervalSeconds}s until Check-Out.`}
+                ? `FieldTrack On Duty — Android background service pinging every ${tracking.intervalSeconds}s until manual Check-Out.`
+                : `Live GPS pinging every ${tracking.intervalSeconds}s. Your session stays On Duty until manual Check-Out.`}
             </p>
           </div>
         )}
 
-        {/* GPS Permission Error Card (Clean retry only — no dev/demo text) */}
         {tracking.gpsError && (
           <div className="mt-5 w-full rounded-md bg-amber-50 border border-amber-200 p-4 space-y-3 animate-enter-1">
             <div className="flex items-start gap-2 text-sm font-semibold text-amber-900">
               <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
               <p>{tracking.gpsError}</p>
             </div>
-            <Button size="sm" onClick={checkInAndStartTracking} className="w-full">
-              Retry GPS Check-in
-            </Button>
+            <div className="flex flex-col gap-2">
+              <Button size="sm" onClick={checkInAndStartTracking} className="w-full">
+                Retry GPS Check-in
+              </Button>
+              {tracking.permissionState === "denied" && isNativeCapacitorPlatform() && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={openLocationSettings}
+                  className="w-full"
+                >
+                  <Settings2 className="h-4 w-4" />
+                  Open Android Location Settings
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* 3 Bold Attendance Stat Boxes (Staggered Entrance) */}
+      {/* 3 Bold Attendance Stat Boxes */}
       <div className="animate-enter-4 grid grid-cols-3 gap-3 text-center pt-1">
         {[
           {
@@ -279,6 +316,66 @@ export default function EmployeeHomePage() {
           </div>
         ))}
       </div>
+
+      {/* Mandatory Manual Check-Out Confirmation Modal (Prevents Accidental Check-Out) */}
+      <Dialog
+        open={confirmCheckOutOpen}
+        onClose={() => !isCheckingOut && setConfirmCheckOutOpen(false)}
+        title="Confirm Shift Check-Out?"
+        description="Ending your shift will finalize today's attendance and stop background GPS tracking."
+      >
+        <div className="space-y-4">
+          <div className="rounded-md bg-[#EAF5EC] border border-[#1B5139]/15 p-4 grid grid-cols-2 gap-3 text-center">
+            <div>
+              <p className="text-xs font-bold text-[#4B6356]">Checked In At</p>
+              <p className="font-heading text-base font-extrabold text-[#1B5139] mt-0.5">
+                {tracking.checkInIso ? formatTime(tracking.checkInIso) : "--:--"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#4B6356]">Elapsed Shift</p>
+              <p className="font-heading text-base font-extrabold text-[#14221A] mt-0.5">
+                {tracking.checkInIso ? formatDurationHours(tracking.checkInIso, null) : "--:--"}
+              </p>
+            </div>
+          </div>
+
+          <p className="text-sm font-medium text-[#476053] leading-relaxed">
+            Your location is tracked continuously while you remain <strong>On Duty</strong> — even if
+            you minimize or close the app. Only confirm Check-Out when your workday is finished.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isCheckingOut}
+              onClick={() => setConfirmCheckOutOpen(false)}
+              className="w-full font-heading font-bold"
+            >
+              Stay On Duty
+            </Button>
+            <Button
+              type="button"
+              disabled={isCheckingOut}
+              onClick={handleConfirmedCheckOut}
+              className="w-full font-heading font-bold bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isCheckingOut ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Checking Out...
+                </>
+              ) : (
+                <>
+                  <LogOut className="h-4 w-4" />
+                  Yes, Check Out
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

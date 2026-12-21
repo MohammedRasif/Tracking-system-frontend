@@ -15,6 +15,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { logout } from "@/store/slices/authSlice";
+import { clearLiveState } from "@/store/slices/appDataSlice";
+import { useLogoutApiMutation } from "@/store/api/baseApi";
 import { usePwa } from "@/components/pwa/PwaProvider";
 import { useGeoTracking } from "@/hooks/useGeoTracking";
 import { Avatar } from "@/components/ui/avatar";
@@ -25,8 +27,21 @@ export default function EmployeeProfilePage() {
   const router = useRouter();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
+  const [logoutApi] = useLogoutApiMutation();
   const { isInstalled, promptInstall } = usePwa();
   const { tracking, manualSyncOfflineQueue } = useGeoTracking();
+
+  // STRICT: Logout NEVER calls POST /attendance/check-out and NEVER ends an active duty session.
+  const handleLogout = async () => {
+    try {
+      await logoutApi().unwrap();
+    } catch {
+      // proceed with client logout
+    }
+    dispatch(clearLiveState());
+    dispatch(logout());
+    router.push("/login");
+  };
 
   return (
     <div className="space-y-5">
@@ -36,17 +51,19 @@ export default function EmployeeProfilePage() {
 
       {/* Profile Header Box */}
       <div className="animate-enter-2 ft-stat-box rounded-md p-5 flex items-center gap-4">
-        <Avatar name={user?.name || "Rose Akter"} size="xl" online={tracking.isOnDuty} />
+        <Avatar name={user?.name || "Employee"} size="xl" online={tracking.isOnDuty} />
         <div className="min-w-0 flex-1">
           <h2 className="font-heading text-xl font-extrabold text-[#14221A] truncate">
-            {user?.name || "Rose Akter"}
+            {user?.name || "—"}
           </h2>
-          <p className="text-sm font-semibold text-[#4B6356] truncate">
-            {user?.designation || "Senior Field Executive"}
-          </p>
-          <div className="mt-2">
-            <Badge variant="outline">{user?.employeeId || "EMP-101"}</Badge>
-          </div>
+          {user?.designation && (
+            <p className="text-sm font-semibold text-[#4B6356] truncate">{user.designation}</p>
+          )}
+          {user?.employeeId && (
+            <div className="mt-2">
+              <Badge variant="outline">{user.employeeId}</Badge>
+            </div>
+          )}
         </div>
       </div>
 
@@ -54,18 +71,20 @@ export default function EmployeeProfilePage() {
       <div className="animate-enter-3 ft-card rounded-md p-5 space-y-3.5 text-[15px] font-semibold text-[#233A2E]">
         <div className="flex items-center gap-3">
           <Mail className="h-5 w-5 text-[#1B5139]" />
-          <span>{user?.email || "rose@fieldtrack.io"}</span>
+          <span>{user?.email || "—"}</span>
         </div>
-        <div className="flex items-center gap-3">
-          <Phone className="h-5 w-5 text-[#1B5139]" />
-          <span>{user?.phone || "+880 1819-445210"}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <MapPin className="h-5 w-5 text-[#1B5139]" />
-          <span>
-            {user?.department || "Field Sales & Inspection"} · {user?.team || "Dhaka North"}
-          </span>
-        </div>
+        {user?.phone && (
+          <div className="flex items-center gap-3">
+            <Phone className="h-5 w-5 text-[#1B5139]" />
+            <span>{user.phone}</span>
+          </div>
+        )}
+        {(user?.department || user?.team) && (
+          <div className="flex items-center gap-3">
+            <MapPin className="h-5 w-5 text-[#1B5139]" />
+            <span>{[user.department, user.team].filter(Boolean).join(" · ")}</span>
+          </div>
+        )}
       </div>
 
       {/* Install PWA on Phone */}
@@ -135,13 +154,17 @@ export default function EmployeeProfilePage() {
         )}
       </div>
 
+      {tracking.isOnDuty && (
+        <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3.5 py-2.5">
+          You are currently On Duty. Signing out will not check you out — confirm Check-Out on the
+          Home tab when your shift finishes.
+        </p>
+      )}
+
       <Button
         variant="outline"
         className="w-full font-heading font-bold text-red-700 border-red-200 hover:bg-red-50"
-        onClick={() => {
-          dispatch(logout());
-          router.push("/login");
-        }}
+        onClick={handleLogout}
       >
         <LogOut className="h-4.5 w-4.5" />
         Sign out

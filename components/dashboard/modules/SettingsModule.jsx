@@ -1,28 +1,56 @@
 "use client";
 
-import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Save, Server, Radio, MapPin, ShieldCheck } from "lucide-react";
-import { updateSettings } from "@/store/slices/appDataSlice";
+import { Save, Server, Radio, MapPin, ShieldCheck, Loader2 } from "lucide-react";
+import { useGetSettingsQuery, useUpdateSettingsApiMutation } from "@/store/api/baseApi";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
+const EMPTY_SETTINGS = {
+  companyName: "",
+  timezone: "Asia/Dhaka",
+  workStartTime: "09:00",
+  workEndTime: "18:00",
+  gpsIntervalSeconds: 30,
+  minAccuracyMeters: 50,
+  geofenceRadiusMeters: 250,
+  offlineQueueEnabled: true,
+  requireGpsForCheckIn: true,
+  notifyManagerOnLateCheckIn: true,
+};
+
 export function SettingsModule() {
-  const dispatch = useDispatch();
-  const settings = useSelector((state) => state.appData.settings);
-  const [form, setForm] = useState(settings);
+  const { data: settingsRes } = useGetSettingsQuery();
+  const [updateSettingsApi, { isLoading: isSaving }] = useUpdateSettingsApiMutation();
+  const [edits, setEdits] = useState({});
+
+  const form = useMemo(() => {
+    const incoming = settingsRes?.settings || settingsRes?.data || settingsRes;
+    const serverValues =
+      incoming && typeof incoming === "object" && !Array.isArray(incoming) ? incoming : {};
+    return { ...EMPTY_SETTINGS, ...serverValues, ...edits };
+  }, [settingsRes, edits]);
+
+  const updateField = (key, value) => {
+    setEdits((prev) => ({ ...prev, [key]: value }));
+  };
 
   const apiConfigured = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
   const socketConfigured = Boolean(process.env.NEXT_PUBLIC_SOCKET_URL);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    dispatch(updateSettings(form));
-    toast.success("Settings saved");
+    try {
+      await updateSettingsApi(form).unwrap();
+      setEdits({});
+      toast.success("Settings saved to database");
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to save settings");
+    }
   };
 
   return (
@@ -48,14 +76,15 @@ export function SettingsModule() {
                 <Label>Company Name</Label>
                 <Input
                   value={form.companyName}
-                  onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                  onChange={(e) => updateField("companyName", e.target.value)}
+                  placeholder="Enter company name"
                 />
               </div>
               <div>
                 <Label>Timezone</Label>
                 <Input
                   value={form.timezone}
-                  onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+                  onChange={(e) => updateField("timezone", e.target.value)}
                 />
               </div>
             </div>
@@ -66,7 +95,7 @@ export function SettingsModule() {
                 <Input
                   type="time"
                   value={form.workStartTime}
-                  onChange={(e) => setForm({ ...form, workStartTime: e.target.value })}
+                  onChange={(e) => updateField("workStartTime", e.target.value)}
                 />
               </div>
               <div>
@@ -74,7 +103,7 @@ export function SettingsModule() {
                 <Input
                   type="time"
                   value={form.workEndTime}
-                  onChange={(e) => setForm({ ...form, workEndTime: e.target.value })}
+                  onChange={(e) => updateField("workEndTime", e.target.value)}
                 />
               </div>
             </div>
@@ -87,7 +116,7 @@ export function SettingsModule() {
                   min={5}
                   max={120}
                   value={form.gpsIntervalSeconds}
-                  onChange={(e) => setForm({ ...form, gpsIntervalSeconds: Number(e.target.value) })}
+                  onChange={(e) => updateField("gpsIntervalSeconds", Number(e.target.value))}
                 />
               </div>
               <div>
@@ -97,7 +126,7 @@ export function SettingsModule() {
                   min={10}
                   max={500}
                   value={form.minAccuracyMeters}
-                  onChange={(e) => setForm({ ...form, minAccuracyMeters: Number(e.target.value) })}
+                  onChange={(e) => updateField("minAccuracyMeters", Number(e.target.value))}
                 />
               </div>
               <div>
@@ -107,9 +136,7 @@ export function SettingsModule() {
                   min={50}
                   max={2000}
                   value={form.geofenceRadiusMeters}
-                  onChange={(e) =>
-                    setForm({ ...form, geofenceRadiusMeters: Number(e.target.value) })
-                  }
+                  onChange={(e) => updateField("geofenceRadiusMeters", Number(e.target.value))}
                 />
               </div>
             </div>
@@ -126,7 +153,7 @@ export function SettingsModule() {
                 </div>
                 <Switch
                   checked={form.requireGpsForCheckIn}
-                  onCheckedChange={(v) => setForm({ ...form, requireGpsForCheckIn: v })}
+                  onCheckedChange={(v) => updateField("requireGpsForCheckIn", v)}
                 />
               </div>
               <div className="flex items-center justify-between gap-4">
@@ -140,7 +167,7 @@ export function SettingsModule() {
                 </div>
                 <Switch
                   checked={form.offlineQueueEnabled}
-                  onCheckedChange={(v) => setForm({ ...form, offlineQueueEnabled: v })}
+                  onCheckedChange={(v) => updateField("offlineQueueEnabled", v)}
                 />
               </div>
               <div className="flex items-center justify-between gap-4">
@@ -154,14 +181,18 @@ export function SettingsModule() {
                 </div>
                 <Switch
                   checked={form.notifyManagerOnLateCheckIn}
-                  onCheckedChange={(v) => setForm({ ...form, notifyManagerOnLateCheckIn: v })}
+                  onCheckedChange={(v) => updateField("notifyManagerOnLateCheckIn", v)}
                 />
               </div>
             </div>
 
             <div className="pt-2 flex justify-end">
-              <Button type="submit">
-                <Save className="h-4.5 w-4.5" />
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? (
+                  <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                ) : (
+                  <Save className="h-4.5 w-4.5" />
+                )}
                 Save Changes
               </Button>
             </div>
@@ -170,9 +201,9 @@ export function SettingsModule() {
 
         <Card className="lg:col-span-5 overflow-hidden">
           <CardHeader className="ft-panel-header">
-            <CardTitle>Backend &amp; Map Integrations</CardTitle>
+            <CardTitle>Backend &amp; Map Connections</CardTitle>
             <CardDescription>
-              Set variables in <code>.env.local</code> to connect your Express.js server.
+              Environment status for your Express.js server and Socket.IO stream.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5 text-sm">
@@ -190,8 +221,8 @@ export function SettingsModule() {
                 icon: Radio,
               },
               {
-                name: "Leaflet Interactive Street & Satellite Map",
-                env: "100% Free — CartoDB / OpenStreetMap / Esri (No API Key)",
+                name: "Leaflet Street & Satellite Map",
+                env: "100% Free — CartoDB / OpenStreetMap / Esri",
                 connected: true,
                 icon: MapPin,
               },
@@ -209,8 +240,8 @@ export function SettingsModule() {
                       <code className="text-xs text-[#52675C] break-all">{item.env}</code>
                     </div>
                   </div>
-                  <Badge variant={item.connected ? "success" : "secondary"}>
-                    {item.connected ? "Connected" : "Demo"}
+                  <Badge variant={item.connected ? "success" : "danger"}>
+                    {item.connected ? "Configured" : "Missing Env"}
                   </Badge>
                 </div>
               );
@@ -219,8 +250,8 @@ export function SettingsModule() {
             <div className="p-4 rounded-md bg-gradient-to-r from-[#E6F4E9] to-[#EFF8F1] text-[#1B5139] flex items-start gap-2.5 text-sm">
               <ShieldCheck className="h-5 w-5 shrink-0 mt-0.5" />
               <p className="leading-relaxed">
-                Web PWAs use <code>navigator.geolocation.watchPosition</code> while active; browser
-                apps pause GPS when completely closed.
+                Web PWAs track via browser Geolocation while active; Capacitor Android APKs use
+                Foreground Service background tracking until Check-Out.
               </p>
             </div>
           </CardContent>

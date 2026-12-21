@@ -6,9 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cap:sync": "cap sync android",
+    "cap:open:android": "cap open android"
   },
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.1",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
     "@fontsource/outfit": "^5.3.1",
     "@fontsource/playfair-display": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
@@ -31,6 +38,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

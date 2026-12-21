@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
   Download,
@@ -14,38 +13,47 @@ import {
   AlertTriangle,
   UserX,
 } from "lucide-react";
+import { useGetAttendanceQuery } from "@/store/api/baseApi";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export function AttendanceModule({ role = "admin" }) {
-  const { attendance } = useSelector((state) => state.appData);
+export function AttendanceModule() {
   const [search, setSearch] = useState("");
+  const { data: attendanceRes, isLoading } = useGetAttendanceQuery();
+
+  const records = useMemo(() => {
+    const raw = attendanceRes?.data || (Array.isArray(attendanceRes) ? attendanceRes : []);
+    return Array.isArray(raw) ? raw : [];
+  }, [attendanceRes]);
 
   const filtered = useMemo(() => {
-    return attendance.filter((row) => {
-      if (role === "manager" && row.team !== "Dhaka North") return false;
+    return records.filter((row) => {
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
-          row.employeeName.toLowerCase().includes(q) ||
-          row.location.toLowerCase().includes(q) ||
-          row.status.toLowerCase().includes(q) ||
-          row.date.includes(q)
+          (row.employeeName || "").toLowerCase().includes(q) ||
+          (row.location || "").toLowerCase().includes(q) ||
+          (row.status || "").toLowerCase().includes(q) ||
+          (row.date || "").includes(q)
         );
       }
       return true;
     });
-  }, [attendance, role, search]);
+  }, [records, search]);
 
   const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      toast.info("No attendance records to export");
+      return;
+    }
     const header = "Employee,Date,Check In,Check Out,Total Hours,Status,Location\n";
     const rows = filtered
       .map(
         (r) =>
-          `"${r.employeeName}","${r.date}","${r.checkIn}","${r.checkOut}","${r.totalHours}","${r.status}","${r.location}"`
+          `"${r.employeeName || ""}","${r.date || ""}","${r.checkIn || ""}","${r.checkOut || ""}","${r.totalHours || ""}","${r.status || ""}","${r.location || ""}"`
       )
       .join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
@@ -110,7 +118,7 @@ export function AttendanceModule({ role = "admin" }) {
         </Button>
       </div>
 
-      {/* 4 Stylish Stat Boxes */}
+      {/* 4 Stat Boxes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {summaryBoxes.map((s) => {
           const Icon = s.icon;
@@ -125,14 +133,13 @@ export function AttendanceModule({ role = "admin" }) {
                 </div>
               </div>
               <p className="font-heading mt-3 text-4xl font-bold tracking-tight text-[#14221A]">
-                {s.val}
+                {isLoading ? "…" : s.val}
               </p>
             </div>
           );
         })}
       </div>
 
-      {/* Clean Search Bar Box (no removed Select dropdown) */}
       <Card className="p-4">
         <div className="relative">
           <Search className="h-4.5 w-4.5 text-[#52675C] absolute left-3.5 top-3.5" />
@@ -145,7 +152,6 @@ export function AttendanceModule({ role = "admin" }) {
         </div>
       </Card>
 
-      {/* Stylish Table Box */}
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
@@ -161,20 +167,20 @@ export function AttendanceModule({ role = "admin" }) {
           </TableHeader>
           <TableBody>
             {filtered.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id || row._id}>
                 <TableCell className="font-semibold text-[#14221A]">
                   <span className="font-heading text-base font-bold">{row.employeeName}</span>
-                  <p className="text-xs font-normal text-[#52675C]">{row.team}</p>
+                  {row.team && <p className="text-xs font-normal text-[#52675C]">{row.team}</p>}
                 </TableCell>
                 <TableCell className="text-sm text-[#2E4639]">{row.date}</TableCell>
                 <TableCell className="text-sm font-semibold text-[#1B5139]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Clock className="h-4 w-4" /> {row.checkIn}
+                    <Clock className="h-4 w-4" /> {row.checkIn || "--:--"}
                   </span>
                 </TableCell>
-                <TableCell className="text-sm text-[#2E4639]">{row.checkOut}</TableCell>
+                <TableCell className="text-sm text-[#2E4639]">{row.checkOut || "--:--"}</TableCell>
                 <TableCell className="font-heading text-[15px] font-bold text-[#14221A]">
-                  {row.totalHours}
+                  {row.totalHours || "--:--"}
                 </TableCell>
                 <TableCell>
                   <div className="text-sm text-[#2E4639] flex items-center gap-1.5">
@@ -183,7 +189,7 @@ export function AttendanceModule({ role = "admin" }) {
                     ) : (
                       <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
                     )}
-                    <span className="truncate max-w-[220px]">{row.location}</span>
+                    <span className="truncate max-w-[220px]">{row.location || "—"}</span>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -191,6 +197,13 @@ export function AttendanceModule({ role = "admin" }) {
                 </TableCell>
               </TableRow>
             ))}
+            {!isLoading && filtered.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-10 text-sm text-[#52675C]">
+                  No attendance records found.
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </Card>

@@ -65,14 +65,16 @@ function createEmployeeMarkerIcon(emp, isSelected) {
   });
 }
 
-function createRouteStopIcon(index, total, isActive) {
+function createRouteStopIcon(index, total, isActive, isStillOnDuty = false) {
   const isStart = index === 0;
   const isEnd = index === total - 1 && total > 1;
-  const label = isStart ? "START" : isEnd ? "END" : `${index + 1}`;
+  const label = isStart ? "START" : isEnd ? (isStillOnDuty ? "LIVE" : "END") : `${index + 1}`;
   const bg = isStart
     ? "linear-gradient(135deg,#1E7A38,#45B248)"
     : isEnd
-    ? "linear-gradient(135deg,#B45309,#F59E0B)"
+    ? isStillOnDuty
+      ? "linear-gradient(135deg,#174731,#2E8B3D)"
+      : "linear-gradient(135deg,#B45309,#F59E0B)"
     : isActive
     ? "#2E8B3D"
     : "#1B5139";
@@ -86,12 +88,15 @@ function createRouteStopIcon(index, total, isActive) {
     iconAnchor: [pillWidth / 2, pillHeight / 2],
     popupAnchor: [0, -16],
     html: `
-      <div style="width:${pillWidth}px;height:${pillHeight}px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:10px;letter-spacing:0.04em;display:flex;align-items:center;justify-content:center;border:2px solid #ffffff;box-shadow:${
+      <div style="position:relative;width:${pillWidth}px;height:${pillHeight}px;display:flex;align-items:center;justify-content:center;">
+        ${isEnd && isStillOnDuty ? '<span class="ft-pin-pulse"></span>' : ""}
+        <div style="position:relative;z-index:2;width:${pillWidth}px;height:${pillHeight}px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:10px;letter-spacing:0.04em;display:flex;align-items:center;justify-content:center;border:2px solid #ffffff;box-shadow:${
       isActive
         ? "0 0 0 4px rgba(46,139,61,0.35), 0 6px 14px rgba(0,0,0,0.28)"
         : "0 4px 10px rgba(0,0,0,0.25)"
     };">
-        ${label}
+          ${label}
+        </div>
       </div>
     `,
   });
@@ -224,6 +229,7 @@ export default function LeafletMapCore({
   onSelectEmployee,
   routePoints = [],
   activeStopIndex = null,
+  isStillOnDuty = false,
   visitMarkers = [],
   userLocation = null,
   userTrail = [],
@@ -318,22 +324,31 @@ export default function LeafletMapCore({
           </>
         )}
 
-        {/* Daily Route History Markers (Start / Stop / End) */}
+        {/* Daily Route History Markers (Start / Stop / End or Current) */}
         {routePoints.map((pt, idx) => (
           <Marker
-            key={`${pt.time}-${idx}`}
+            key={`${pt.id || pt.time}-${idx}`}
             position={[pt.lat, pt.lng]}
-            icon={createRouteStopIcon(idx, routePoints.length, activeStopIndex === idx)}
+            icon={createRouteStopIcon(idx, routePoints.length, activeStopIndex === idx, isStillOnDuty)}
           >
             <Popup>
-              <div className="space-y-1 text-sm">
-                <p className="font-heading font-bold text-[#1B5139]">
-                  {idx === 0
-                    ? "Start (Check-In)"
-                    : idx === routePoints.length - 1 && routePoints.length > 1
-                    ? "Latest / End"
-                    : `Stop #${idx + 1}`}
-                </p>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-heading font-bold text-[#1B5139]">
+                    {idx === 0
+                      ? "Start (Check-In)"
+                      : idx === routePoints.length - 1 && routePoints.length > 1
+                      ? isStillOnDuty
+                        ? "Current (Still On Duty)"
+                        : "End (Check-Out)"
+                      : `Stop #${idx + 1}`}
+                  </p>
+                  {pt.isBackground && (
+                    <span className="rounded bg-[#E0F5E4] text-[#17592F] px-1.5 py-0.5 text-[10px] font-bold">
+                      Background
+                    </span>
+                  )}
+                </div>
                 <p className="font-semibold text-[#14221A]">{pt.label || "GPS Waypoint"}</p>
                 <p className="text-xs text-[#52675C]">Time: {pt.time || "—"}</p>
                 <p className="text-[11px] text-[#6F8578]">

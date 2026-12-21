@@ -9,16 +9,13 @@ import {
   Lock,
   Mail,
   ArrowRight,
-  ShieldCheck,
-  Users,
-  Smartphone,
   Eye,
   EyeOff,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { loginSuccess } from "@/store/slices/authSlice";
 import { useLoginMutation } from "@/store/api/baseApi";
-import { DEMO_ACCOUNTS } from "@/lib/mockData";
 import { ROLE_META } from "@/lib/rbac";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/button";
@@ -30,24 +27,25 @@ export default function LoginPage() {
   const dispatch = useDispatch();
   const [loginApi, { isLoading }] = useLoginMutation();
 
-  const [email, setEmail] = useState("rose@fieldtrack.io");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedRole, setSelectedRole] = useState("employee");
 
-  const handleSelectQuickAccount = (acc) => {
-    setEmail(acc.email);
-    setPassword(acc.password);
-    setSelectedRole(acc.role);
-  };
+  const apiConfigured = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const res = await loginApi({ email: email.trim(), password }).unwrap();
-      const user = res.user;
-      const token = res.accessToken || res.token;
-      const refreshToken = res.refreshToken || null;
+      const user = res.user || res.data?.user;
+      const token = res.accessToken || res.token || res.data?.accessToken;
+      const refreshToken = res.refreshToken || res.data?.refreshToken || null;
+
+      if (!user || !token) {
+        toast.error("Invalid authentication response from server.");
+        return;
+      }
+
       dispatch(loginSuccess({ user, token, refreshToken }));
       toast.success(`Welcome back, ${user.name}`);
       router.push(ROLE_META[user.role]?.homeRoute || "/employee");
@@ -74,33 +72,16 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Demo Account Quick-Fill Pills (for frontend preview) */}
-          <div className="relative z-10 mt-6 grid grid-cols-3 gap-2.5">
-            {[
-              { role: "employee", label: "Employee", icon: Smartphone },
-              { role: "manager", label: "Manager", icon: Users },
-              { role: "admin", label: "Admin", icon: ShieldCheck },
-            ].map((item) => {
-              const Icon = item.icon;
-              const acc = DEMO_ACCOUNTS.find((a) => a.role === item.role);
-              const active = selectedRole === item.role;
-              return (
-                <button
-                  key={item.role}
-                  type="button"
-                  onClick={() => handleSelectQuickAccount(acc)}
-                  className={`flex flex-col items-center gap-1.5 rounded-md py-3.5 px-2 border text-sm font-semibold transition-all cursor-pointer ${
-                    active
-                      ? "ft-btn-gradient text-white border-transparent scale-[1.02]"
-                      : "bg-gradient-to-b from-white to-[#F2F9F4] text-[#2E4639] border-[#1B5139]/15 hover:border-[#2E8B3D]/40"
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span className="font-heading">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {!apiConfigured && (
+            <div className="relative z-10 mt-5 rounded-md bg-amber-50 border border-amber-200 p-3.5 text-xs font-medium text-amber-900 flex items-start gap-2.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+              <span>
+                <strong>Backend API not configured:</strong> Set{" "}
+                <code>NEXT_PUBLIC_API_BASE_URL</code> and <code>NEXT_PUBLIC_SOCKET_URL</code> in
+                Vercel Environment Variables to connect your Express.js server.
+              </span>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="relative z-10 mt-6 space-y-4">
             <div>
@@ -141,6 +122,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-11"
+                  placeholder="Enter your password"
                   required
                 />
                 <button

@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
-import { MapPin, Clock, CheckCircle2, Plus, Building2 } from "lucide-react";
-import { addFieldVisit, completeFieldVisit } from "@/store/slices/appDataSlice";
+import { MapPin, Clock, CheckCircle2, Plus, Building2, Loader2 } from "lucide-react";
+import {
+  useCompleteFieldVisitMutation,
+  useCreateFieldVisitMutation,
+  useGetFieldVisitsQuery,
+} from "@/store/api/baseApi";
 import { Card } from "@/components/ui/card";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 import { Badge } from "@/components/ui/badge";
@@ -12,47 +15,54 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
-export function FieldVisitsModule({ role = "admin" }) {
-  const dispatch = useDispatch();
-  const { fieldVisits } = useSelector((state) => state.appData);
+export function FieldVisitsModule() {
+  const { data: visitsRes, isLoading } = useGetFieldVisitsQuery();
+  const [createFieldVisit, { isLoading: isSaving }] = useCreateFieldVisitMutation();
+  const [completeVisit] = useCompleteFieldVisitMutation();
+
   const [statusFilter, setStatusFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState({
-    employeeName: "Rose Akter",
+    employeeName: "",
     clientName: "",
     purpose: "",
     address: "",
     notes: "",
   });
 
+  const fieldVisits = useMemo(() => {
+    const raw = visitsRes?.data || (Array.isArray(visitsRes) ? visitsRes : []);
+    return Array.isArray(raw) ? raw : [];
+  }, [visitsRes]);
+
   const filtered = useMemo(() => {
     return fieldVisits.filter((v) => {
-      if (role === "manager" && v.team !== "Dhaka North") return false;
       if (statusFilter !== "all" && v.status !== statusFilter) return false;
       return true;
     });
-  }, [fieldVisits, role, statusFilter]);
+  }, [fieldVisits, statusFilter]);
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
     if (!form.clientName.trim() || !form.employeeName.trim()) return;
-    dispatch(
-      addFieldVisit({
-        ...form,
-        team: "Dhaka North",
-        status: "In Progress",
-      })
-    );
-    toast.success(`Logged field visit at ${form.clientName}`);
-    setModalOpen(false);
-    setForm({
-      employeeName: "Rose Akter",
-      clientName: "",
-      purpose: "",
-      address: "",
-      notes: "",
-    });
+    try {
+      await createFieldVisit(form).unwrap();
+      toast.success(`Logged field visit at ${form.clientName}`);
+      setModalOpen(false);
+      setForm({ employeeName: "", clientName: "", purpose: "", address: "", notes: "" });
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to log field visit");
+    }
+  };
+
+  const handleComplete = async (id) => {
+    try {
+      await completeVisit(id).unwrap();
+      toast.success("Visit marked completed");
+    } catch (err) {
+      toast.error(err?.data?.message || "Could not update visit");
+    }
   };
 
   return (
@@ -107,13 +117,14 @@ export function FieldVisitsModule({ role = "admin" }) {
         </div>
       </Card>
 
-      {/* Stylish Redesigned Visit Cards */}
+      {/* Visit Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filtered.map((visit) => {
+          const visitId = visit.id || visit._id;
           const isCompleted = visit.status === "Completed";
           return (
             <div
-              key={visit.id}
+              key={visitId}
               className="ft-card rounded-md overflow-hidden flex flex-col justify-between"
             >
               <div
@@ -135,7 +146,8 @@ export function FieldVisitsModule({ role = "admin" }) {
                         {visit.clientName}
                       </h3>
                       <p className="text-sm text-[#52675C]">
-                        {visit.employeeName} · {visit.team}
+                        {visit.employeeName}
+                        {visit.team ? ` · ${visit.team}` : ""}
                       </p>
                     </div>
                   </div>
@@ -146,28 +158,27 @@ export function FieldVisitsModule({ role = "admin" }) {
                   <p className="font-heading text-[15px] font-bold text-[#1B5139]">
                     {visit.purpose}
                   </p>
-                  <p className="mt-1 text-sm text-[#4F6559] leading-relaxed">{visit.notes}</p>
+                  {visit.notes && (
+                    <p className="mt-1 text-sm text-[#4F6559] leading-relaxed">{visit.notes}</p>
+                  )}
                 </div>
               </div>
 
               <div className="px-5 py-3.5 bg-[#F6FBF7] border-t border-[#1B5139]/10 space-y-2 text-sm text-[#2E4639]">
                 <p className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-[#2E8B3D] shrink-0" />
-                  <span className="truncate">{visit.address}</span>
+                  <span className="truncate">{visit.address || "—"}</span>
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[#52675C]">
                     <Clock className="h-4 w-4" />
-                    In: {visit.checkInTime} · Out: {visit.checkOutTime}
+                    In: {visit.checkInTime || "--:--"} · Out: {visit.checkOutTime || "--:--"}
                   </span>
                   {!isCompleted && (
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => {
-                        dispatch(completeFieldVisit(visit.id));
-                        toast.success("Visit marked completed");
-                      }}
+                      onClick={() => handleComplete(visitId)}
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Mark Completed
@@ -178,6 +189,12 @@ export function FieldVisitsModule({ role = "admin" }) {
             </div>
           );
         })}
+
+        {!isLoading && filtered.length === 0 && (
+          <Card className="md:col-span-2 p-10 text-center text-sm text-[#52675C]">
+            No field visits logged yet.
+          </Card>
+        )}
       </div>
 
       <Dialog
@@ -192,7 +209,7 @@ export function FieldVisitsModule({ role = "admin" }) {
             <Input
               value={form.employeeName}
               onChange={(e) => setForm({ ...form, employeeName: e.target.value })}
-              placeholder="e.g. Rose Akter"
+              placeholder="Enter employee name"
               required
             />
           </div>
@@ -201,7 +218,7 @@ export function FieldVisitsModule({ role = "admin" }) {
             <Input
               value={form.clientName}
               onChange={(e) => setForm({ ...form, clientName: e.target.value })}
-              placeholder="e.g. Shwapno Flagship — Gulshan 2"
+              placeholder="Client or branch name"
               required
             />
           </div>
@@ -210,7 +227,7 @@ export function FieldVisitsModule({ role = "admin" }) {
             <Input
               value={form.purpose}
               onChange={(e) => setForm({ ...form, purpose: e.target.value })}
-              placeholder="e.g. POS Hardware Servicing"
+              placeholder="Meeting or site inspection purpose"
               required
             />
           </div>
@@ -235,7 +252,10 @@ export function FieldVisitsModule({ role = "admin" }) {
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Save Visit</Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save Visit
+            </Button>
           </div>
         </form>
       </Dialog>

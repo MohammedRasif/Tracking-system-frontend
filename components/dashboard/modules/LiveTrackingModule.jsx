@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Radio, Search, RefreshCw, MapPin } from "lucide-react";
-import { setLiveEmployees, simulateLiveMovementTick } from "@/store/slices/appDataSlice";
+import { setLiveEmployees } from "@/store/slices/appDataSlice";
 import { useGetLiveLocationsQuery } from "@/store/api/baseApi";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,17 +12,26 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 
-export function LiveTrackingModule({ role = "admin" }) {
+export function LiveTrackingModule() {
   const dispatch = useDispatch();
   const { employees } = useSelector((state) => state.appData);
-  const { socketConnected, socketMode } = useSelector((state) => state.tracking);
+  const { socketConnected } = useSelector((state) => state.tracking);
 
-  // Fetch initial positions from GET /api/v1/locations/live
-  const { data: liveResponse, refetch } = useGetLiveLocationsQuery();
+  const { data: liveResponse, isFetching, refetch } = useGetLiveLocationsQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 10000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
 
   useEffect(() => {
-    const incoming = liveResponse?.data || (Array.isArray(liveResponse) ? liveResponse : null);
-    if (incoming && incoming.length > 0 && process.env.NEXT_PUBLIC_API_BASE_URL) {
+    const incoming =
+      liveResponse?.data?.employees ||
+      liveResponse?.data?.locations ||
+      liveResponse?.employees ||
+      liveResponse?.locations ||
+      (Array.isArray(liveResponse?.data) ? liveResponse.data : null) ||
+      (Array.isArray(liveResponse) ? liveResponse : null);
+    if (incoming) {
       dispatch(setLiveEmployees(incoming));
     }
   }, [liveResponse, dispatch]);
@@ -32,26 +41,17 @@ export function LiveTrackingModule({ role = "admin" }) {
 
   const filtered = useMemo(() => {
     return employees.filter((e) => {
-      if (role === "manager" && e.team !== "Dhaka North") return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
-          e.name.toLowerCase().includes(q) ||
-          e.location.address.toLowerCase().includes(q) ||
-          e.designation.toLowerCase().includes(q)
+          (e.name || "").toLowerCase().includes(q) ||
+          (e.location?.address || "").toLowerCase().includes(q) ||
+          (e.designation || "").toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [employees, role, search]);
-
-  const handleRefresh = () => {
-    if (process.env.NEXT_PUBLIC_API_BASE_URL) {
-      refetch();
-    } else {
-      dispatch(simulateLiveMovementTick());
-    }
-  };
+  }, [employees, search]);
 
   return (
     <div className="space-y-5">
@@ -66,12 +66,12 @@ export function LiveTrackingModule({ role = "admin" }) {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Badge variant={socketConnected ? "success" : "warning"} className="px-3 py-1.5">
+          <Badge variant={socketConnected ? "success" : "info"} className="px-3 py-1.5">
             <Radio className="h-4 w-4 animate-pulse" />
-            {socketMode === "live" ? "Socket.IO Live" : "Live Stream"}
+            {socketConnected ? "Socket.IO Live" : "Auto-Sync (10s)"}
           </Badge>
-          <Button variant="secondary" size="sm" onClick={handleRefresh}>
-            <RefreshCw className="h-4 w-4" />
+          <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         </div>
@@ -112,7 +112,9 @@ export function LiveTrackingModule({ role = "admin" }) {
                         <p className="font-heading text-base font-bold text-[#14221A] truncate">
                           {emp.name}
                         </p>
-                        <p className="text-sm text-[#52675C] truncate">{emp.designation}</p>
+                        <p className="text-sm text-[#52675C] truncate">
+                          {emp.designation || emp.code}
+                        </p>
                       </div>
                     </div>
                     <Badge variant={emp.status === "on_duty" ? "success" : "secondary"}>
@@ -122,13 +124,18 @@ export function LiveTrackingModule({ role = "admin" }) {
 
                   <p className="mt-3 text-sm text-[#2A4235] flex items-center gap-2 truncate pt-2.5 border-t border-[#1B5139]/8">
                     <MapPin className="h-4 w-4 text-[#1B5139] shrink-0" />
-                    {emp.location.address}
+                    {emp.location?.address ||
+                      (typeof emp.location?.lat === "number"
+                        ? `${emp.location.lat.toFixed(5)}, ${emp.location.lng.toFixed(5)}`
+                        : "Waiting for GPS...")}
                   </p>
                 </button>
               );
             })}
             {filtered.length === 0 && (
-              <p className="text-center text-sm text-[#52675C] py-8">No employees found.</p>
+              <p className="text-center text-sm text-[#52675C] py-10">
+                No live employee locations available yet.
+              </p>
             )}
           </div>
         </Card>

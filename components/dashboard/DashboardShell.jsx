@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/store/slices/authSlice";
+import { clearLiveState } from "@/store/slices/appDataSlice";
+import { useGetNotificationsQuery, useLogoutApiMutation } from "@/store/api/baseApi";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Avatar } from "@/components/ui/avatar";
 
@@ -47,15 +49,28 @@ export function DashboardShell({ role = "admin", children }) {
   const [collapsed, setCollapsed] = useState(false);
 
   const user = useSelector((state) => state.auth.user);
-  const notifications = useSelector((state) => state.appData.notifications);
+  const liveNotifications = useSelector((state) => state.appData.liveNotifications);
+  const { data: notificationsRes } = useGetNotificationsQuery();
+  const [logoutApi] = useLogoutApiMutation();
+
+  const apiNotifications = Array.isArray(notificationsRes?.data)
+    ? notificationsRes.data
+    : Array.isArray(notificationsRes)
+    ? notificationsRes
+    : [];
+
+  const unreadCount = [...liveNotifications, ...apiNotifications].filter((n) => !n.read).length;
 
   const basePath = role === "manager" ? "/manager" : "/admin";
   const navItems = buildNavItems(basePath, role);
-  const unreadCount = notifications.filter(
-    (n) => !n.read && n.roleScope?.includes(role)
-  ).length;
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutApi().unwrap();
+    } catch {
+      // proceed with client logout
+    }
+    dispatch(clearLiveState());
     dispatch(logout());
     router.push("/login");
   };
@@ -163,7 +178,7 @@ export function DashboardShell({ role = "admin", children }) {
                   <BrandLogo size={28} cutoutColor="#FFFFFF" />
                 </div>
                 <div>
-                  <p className="text-base font-bold text-white">FieldTrack</p>
+                  <p className="font-heading text-base font-bold text-white">FieldTrack</p>
                   <p className="text-xs text-[#A9DFBA]">
                     {role === "manager" ? "Manager Console" : "Admin Console"}
                   </p>
@@ -192,14 +207,13 @@ export function DashboardShell({ role = "admin", children }) {
         </div>
       )}
 
-      {/* Main Column offset beside the fixed sidebar */}
+      {/* Main Column */}
       <div
         className={cn(
           "min-h-screen flex flex-col transition-all duration-200",
           collapsed ? "lg:pl-20" : "lg:pl-72"
         )}
       >
-        {/* Sticky Frosted Navbar — Title + User Avatar, Name, Email only */}
         <header className="sticky top-0 z-20 h-[72px] bg-white/85 backdrop-blur-md border-b border-[#1B5139]/12 px-5 sm:px-7 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -216,14 +230,10 @@ export function DashboardShell({ role = "admin", children }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <Avatar name={user?.name || "Mohammad Rasif"} size="md" online />
+            <Avatar name={user?.name || "User"} size="md" online />
             <div className="leading-snug text-left">
-              <p className="text-[15px] font-semibold text-[#14221A]">
-                {user?.name || "Mohammad Rasif"}
-              </p>
-              <p className="text-sm text-[#52675C]">
-                {user?.email || "admin@fieldtrack.io"}
-              </p>
+              <p className="text-[15px] font-semibold text-[#14221A]">{user?.name || ""}</p>
+              <p className="text-sm text-[#52675C]">{user?.email || ""}</p>
             </div>
           </div>
         </header>

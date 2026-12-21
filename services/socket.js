@@ -7,8 +7,8 @@ let currentSocketToken = null;
 
 /**
  * Socket.IO Client Wrapper
- * Connects to NEXT_PUBLIC_SOCKET_URL with JWT auth handshake:
- * io(process.env.NEXT_PUBLIC_SOCKET_URL, { auth: { token: accessToken } })
+ * Connects to NEXT_PUBLIC_SOCKET_URL with JWT auth handshake and websocket transport:
+ * io(NEXT_PUBLIC_SOCKET_URL, { auth: { token: accessToken }, transports: ["websocket"] })
  */
 export function getSocketClient(token) {
   const url = process.env.NEXT_PUBLIC_SOCKET_URL;
@@ -22,12 +22,12 @@ export function getSocketClient(token) {
   if (!socketInstance) {
     currentSocketToken = token || null;
     socketInstance = io(url, {
-      transports: ["websocket", "polling"],
+      auth: token ? { token } : undefined,
+      transports: ["websocket"],
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 2000,
-      auth: token ? { token } : undefined,
     });
   }
   return socketInstance;

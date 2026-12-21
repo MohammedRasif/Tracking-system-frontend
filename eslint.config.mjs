@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "android/**",
+    "capacitor-web/**",
     "public/sw.js",
   ]),
 ]);

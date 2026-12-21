@@ -1,0 +1,7 @@
+android
+ios
+capacitor-web
+.next
+node_modules
+.env.local
+.env*.local

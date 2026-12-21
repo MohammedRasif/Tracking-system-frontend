@@ -95,14 +95,11 @@ export default function VerifyOtpPage() {
   const handleResend = async () => {
     if (cooldown > 0 || !storedEmail) return;
     try {
-      const res = await resendOtp({ email: storedEmail }).unwrap();
+      await resendOtp({ email: storedEmail }).unwrap();
       setCooldown(60);
       setDigits(Array(OTP_LENGTH).fill(""));
       inputRefs.current[0]?.focus();
       toast.success("A new OTP has been sent to your email.");
-      if (res?.demoOtp) {
-        toast.info(`Demo Mode OTP: ${res.demoOtp}`, { duration: 7000 });
-      }
     } catch (err) {
       toast.error(err?.data?.message || "Failed to resend OTP.");
     }

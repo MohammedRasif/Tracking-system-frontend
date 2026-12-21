@@ -1,0 +1,19 @@
+{
+  "appId": "com.fieldtrack.app",
+  "appName": "FieldTrack",
+  "webDir": "capacitor-web",
+  "server": {
+    "url": "https://traking-system-frontend.vercel.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "BackgroundGeolocation": {
+      "backgroundTitle": "FieldTrack On Duty — Tracking until Check-Out",
+      "backgroundMessage": "Live GPS tracking is active until you manually confirm Check-Out."
+    }
+  }
+}

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { App as CapacitorApp } from "@capacitor/app";
 import { toast } from "sonner";
+import { setAuthTokens } from "@/store/slices/authSlice";
 import {
   startDutySession,
   endDutySession,
@@ -14,130 +16,99 @@ import {
   setQueuedOfflineCount,
 } from "@/store/slices/trackingSlice";
 import {
-  recordEmployeeCheckIn,
-  recordEmployeeCheckOut,
-  updateEmployeeLiveLocation,
-} from "@/store/slices/appDataSlice";
-import {
   useCheckInMutation,
   useCheckOutMutation,
   useLazyGetActiveSessionQuery,
-  usePostLocationPingMutation,
-  useSyncOfflineLocationsMutation,
 } from "@/store/api/baseApi";
-import { emitLocationUpdate } from "@/services/socket";
 import {
-  enqueueOfflineGpsPoint,
-  flushOfflineGpsQueue,
-  getOfflineGpsQueueAsync,
-} from "@/services/offlineQueue";
-import {
+  flushBackgroundOfflineQueue,
   getCurrentOneShotPosition,
+  openNativeLocationSettings,
   startBackgroundTracking,
   stopBackgroundTracking,
+  transmitBackgroundLocationPoint,
 } from "@/services/backgroundTracker";
-import { formatDurationHours, formatTime } from "@/lib/utils";
+import { isNativeCapacitorPlatform } from "@/services/platformAuth";
+import { formatTime } from "@/lib/utils";
+
+function extractSessionPayload(res) {
+  const root = res?.data && typeof res.data === "object" ? res.data : res || {};
+  const trackingActive =
+    typeof root.trackingActive === "boolean"
+      ? root.trackingActive
+      : typeof res?.trackingActive === "boolean"
+      ? res.trackingActive
+      : null;
+
+  const intervalSeconds =
+    root.trackingConfig?.intervalSeconds ||
+    res?.trackingConfig?.intervalSeconds ||
+    root.tracking?.intervalSeconds ||
+    res?.tracking?.intervalSeconds ||
+    30;
+
+  const checkInIso =
+    root.checkInTime ||
+    root.checkInAt ||
+    root.attendance?.checkInAt ||
+    root.attendance?.checkIn ||
+    root.session?.checkInAt ||
+    res?.attendance?.checkInAt ||
+    null;
+
+  const checkOutIso =
+    root.checkOutTime ||
+    root.checkOutAt ||
+    root.attendance?.checkOutAt ||
+    root.attendance?.checkOut ||
+    null;
+
+  return { trackingActive, intervalSeconds, checkInIso, checkOutIso };
+}
 
 /**
- * Employee Duty Check-In → Continuous Background Tracking → Check-Out Hook
- * - Resumes active session automatically via GET /api/v1/attendance/active-session
- * - Sends POST /api/v1/attendance/check-in, starts Web / Capacitor tracker at tracking.intervalSeconds
- * - Sends live points to POST /api/v1/locations/ping + emits employee:location_update via Socket.IO
- * - Queues offline points in IndexedDB/localStorage and flushes chronologically via POST /api/v1/locations/batch-sync
- * - Stops immediately on Check-Out (POST /api/v1/attendance/check-out), HTTP 409 trackingActive:false, or Socket tracking:stop
+ * Shared tracker callbacks bound to Redux so both foreground & background pings,
+ * 401 token refreshes, offline queue flushes, and HTTP 409 server stops keep UI synced.
  */
-export function useGeoTracking() {
+function useTrackerLifecycleActions() {
   const dispatch = useDispatch();
-  const user = useSelector((state) => state.auth.user);
-  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
-  const tracking = useSelector((state) => state.tracking);
-
-  const [triggerActiveSession] = useLazyGetActiveSessionQuery();
-  const [checkInApi] = useCheckInMutation();
-  const [checkOutApi] = useCheckOutMutation();
-  const [postLocationPing] = usePostLocationPingMutation();
-  const [syncOfflineLocations] = useSyncOfflineLocationsMutation();
-
-  const trackerRunningRef = useRef(false);
-  const employeeId = user?.role === "employee" ? user?.id || "emp-101" : user?.id || "emp-101";
-  const mappedLocalEmpId = user?.email === "rose@fieldtrack.io" ? "emp-101" : employeeId;
-
-  const stopTrackingCompletely = useCallback(async () => {
-    trackerRunningRef.current = false;
-    await stopBackgroundTracking();
-  }, []);
-
-  const transmitPoint = useCallback(
-    async (point) => {
-      dispatch(updateCurrentPosition(point));
-      dispatch(
-        updateEmployeeLiveLocation({
-          employeeId: mappedLocalEmpId,
-          lat: point.lat,
-          lng: point.lng,
-          accuracy: point.accuracy,
-          speed: point.speed,
-          batteryLevel: point.batteryLevel,
-          status: "on_duty",
-          timestamp: point.timestamp,
-        })
-      );
-
-      const pingPayload = {
-        lat: point.lat,
-        lng: point.lng,
-        accuracy: point.accuracy,
-        speed: point.speed ?? 0,
-        batteryLevel: point.batteryLevel ?? null,
-        isBackground: Boolean(point.isBackground),
-        timestamp: point.timestamp || new Date().toISOString(),
-      };
-
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        const nextQueue = await enqueueOfflineGpsPoint(pingPayload);
-        dispatch(setQueuedOfflineCount(nextQueue.length));
-        dispatch(setTrackingStatus("paused_offline"));
-        return;
-      }
-
-      emitLocationUpdate({ employeeId: mappedLocalEmpId, ...pingPayload });
-
-      try {
-        await postLocationPing(pingPayload).unwrap();
-        dispatch(setTrackingStatus("active"));
-      } catch (err) {
-        // Server indicates duty/tracking session ended (HTTP 409 + trackingActive: false)
-        if (err?.status === 409 && err?.data?.trackingActive === false) {
-          await stopTrackingCompletely();
-          dispatch(endDutySession({ checkOutIso: new Date().toISOString() }));
-          toast.info(err?.data?.message || "Duty session already closed — GPS tracking stopped.");
-          return;
-        }
-        // Network/server outage -> persist offline for chronological batch-sync
-        const nextQueue = await enqueueOfflineGpsPoint(pingPayload);
-        dispatch(setQueuedOfflineCount(nextQueue.length));
-        dispatch(setTrackingStatus("paused_offline"));
-      }
-    },
-    [dispatch, mappedLocalEmpId, postLocationPing, stopTrackingCompletely]
-  );
+  const isOnDuty = useSelector((state) => state.tracking.isOnDuty);
 
   const launchWatcher = useCallback(
     async (intervalSeconds = 30) => {
-      if (trackerRunningRef.current) return;
-      trackerRunningRef.current = true;
-
       const handle = await startBackgroundTracking({
         intervalSeconds,
         onLocation: (point) => {
           dispatch(setPermissionState("granted"));
-          transmitPoint(point);
+          dispatch(updateCurrentPosition(point));
+        },
+        onPingSuccess: () => {
+          dispatch(setTrackingStatus("active"));
+        },
+        onOfflineQueued: (queueCount) => {
+          dispatch(setQueuedOfflineCount(queueCount));
+          dispatch(setTrackingStatus("paused_offline"));
+        },
+        onQueueSynced: (result) => {
+          dispatch(setQueuedOfflineCount(result.remaining));
+          if (result.synced > 0) {
+            toast.success(`Synced ${result.synced} offline GPS point(s)`);
+            dispatch(setTrackingStatus("active"));
+          }
+        },
+        onTokensRefreshed: ({ token, refreshToken }) => {
+          dispatch(setAuthTokens({ token, refreshToken }));
+        },
+        onStoppedByServer: (serverData) => {
+          dispatch(endDutySession({ checkOutIso: new Date().toISOString() }));
+          toast.info(serverData?.message || "Duty session ended — GPS tracking stopped.");
         },
         onError: (err) => {
           let msg = err?.message || "Unable to acquire GPS signal.";
           if (err?.code === 1) {
             dispatch(setPermissionState("denied"));
-            msg = "Location permission denied. Please enable GPS access in your device settings.";
+            msg =
+              "Location permission denied. Please enable location access in your device settings.";
           } else if (err?.code === 2) {
             msg = "GPS position unavailable. Move to an open area or enable Location Services.";
           } else if (err?.code === 3) {
@@ -151,89 +122,150 @@ export function useGeoTracking() {
         dispatch(setTrackerMode(handle.mode));
       }
       if (handle?.mode === "unsupported") {
-        trackerRunningRef.current = false;
         dispatch(setPermissionState("unsupported"));
       }
     },
-    [dispatch, transmitPoint]
+    [dispatch]
   );
 
   const flushQueueNow = useCallback(
     async (silent = false) => {
-      const pending = await getOfflineGpsQueueAsync();
-      if (!pending.length) {
-        if (!silent) toast.info("All GPS points are already synced");
-        return;
-      }
-      const result = await flushOfflineGpsQueue((points) =>
-        syncOfflineLocations(points).unwrap()
-      );
+      const result = await flushBackgroundOfflineQueue();
       dispatch(setQueuedOfflineCount(result.remaining));
       if (result.synced > 0) {
-        toast.success(`Synced ${result.synced} offline GPS point(s)`);
-        if (tracking.isOnDuty) {
+        if (isOnDuty) {
           dispatch(setTrackingStatus("active"));
         }
+      } else if (!silent && result.remaining === 0) {
+        toast.info("All GPS points are already synced");
       } else if (!silent && result.remaining > 0) {
-        toast.error("Still offline — queued points remain stored safely on device");
+        toast.error("Sync failed — queued points remain stored safely on device");
       }
     },
-    [dispatch, syncOfflineLocations, tracking.isOnDuty]
+    [dispatch, isOnDuty]
   );
 
-  // Resume active duty session on app load / foreground resume (GET /api/v1/attendance/active-session)
-  const checkAndResumeActiveSession = useCallback(async () => {
-    if (!isAuthenticated || user?.role !== "employee") return;
+  return { launchWatcher, flushQueueNow };
+}
+
+/**
+ * Mount ONCE inside EmployeeShell.
+ * Calls GET /attendance/active-session on app load, refresh, login, tab focus,
+ * and native Capacitor app resume so "On Duty" state and GPS tracking persist automatically.
+ * STRICT: NEVER calls POST /attendance/check-out or stopBackgroundTracking on unmount/close/refresh.
+ */
+export function useActiveSessionBootstrap() {
+  const dispatch = useDispatch();
+  const user = useSelector((state) => state.auth.user);
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const token = useSelector((state) => state.auth.token);
+  const isOnDuty = useSelector((state) => state.tracking.isOnDuty);
+
+  const [triggerActiveSession] = useLazyGetActiveSessionQuery();
+  const { launchWatcher, flushQueueNow } = useTrackerLifecycleActions();
+  const syncingRef = useRef(false);
+
+  const syncActiveSession = useCallback(async () => {
+    if (!isAuthenticated || !token || user?.role !== "employee") return;
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+
     try {
       const res = await triggerActiveSession().unwrap();
-      if (res?.trackingActive === true) {
-        const intervalSec = res?.tracking?.intervalSeconds || 30;
+      const { trackingActive, intervalSeconds, checkInIso, checkOutIso } =
+        extractSessionPayload(res);
+
+      if (trackingActive === true) {
         dispatch(
           startDutySession({
-            checkInIso: res.checkInTime || res.attendance?.checkInAt || new Date().toISOString(),
-            intervalSeconds: intervalSec,
-            trackingStatus: "active",
+            checkInIso: checkInIso || new Date().toISOString(),
+            intervalSeconds,
+            trackingStatus: navigator.onLine ? "active" : "paused_offline",
           })
         );
-        await launchWatcher(intervalSec);
+        await launchWatcher(intervalSeconds);
         await flushQueueNow(true);
-      } else if (res?.trackingActive === false && tracking.isOnDuty) {
-        await stopTrackingCompletely();
-        dispatch(endDutySession({ checkOutIso: res.checkOutTime || null }));
+      } else if (trackingActive === false && isOnDuty) {
+        // Server confirmed duty session is no longer active
+        await stopBackgroundTracking();
+        dispatch(endDutySession({ checkOutIso: checkOutIso || null }));
       }
     } catch {
-      // Ignore network errors during background resume check
+      // Never end duty or check out on transient network errors
+    } finally {
+      syncingRef.current = false;
     }
   }, [
     dispatch,
     flushQueueNow,
     isAuthenticated,
+    isOnDuty,
     launchWatcher,
-    stopTrackingCompletely,
-    tracking.isOnDuty,
+    token,
     triggerActiveSession,
     user?.role,
   ]);
 
   useEffect(() => {
-    checkAndResumeActiveSession();
+    syncActiveSession();
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        checkAndResumeActiveSession();
+        syncActiveSession();
       }
+    };
+    const onWindowFocus = () => {
+      syncActiveSession();
     };
     const onOnline = () => {
       flushQueueNow(true);
+      syncActiveSession();
     };
 
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onWindowFocus);
     window.addEventListener("online", onOnline);
+
+    // Native Android/iOS Capacitor resume listener
+    let capAppHandle = null;
+    if (isNativeCapacitorPlatform() && typeof CapacitorApp?.addListener === "function") {
+      CapacitorApp.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) {
+          syncActiveSession();
+        }
+      })
+        .then((handle) => {
+          capAppHandle = handle;
+        })
+        .catch(() => {
+          // ignore if plugin unavailable
+        });
+    }
+
+    // STRICT: Cleanup ONLY detaches event listeners; NEVER calls check-out or stops tracking
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onWindowFocus);
       window.removeEventListener("online", onOnline);
+      if (capAppHandle && typeof capAppHandle.remove === "function") {
+        capAppHandle.remove();
+      }
     };
-  }, [checkAndResumeActiveSession, flushQueueNow]);
+  }, [syncActiveSession, flushQueueNow]);
+}
+
+/**
+ * Employee Duty Check-In & Confirmed Check-Out Controls Hook
+ * - STRICT NO AUTO CHECK-OUT: checkOutAndStopTracking requires { confirmed: true }
+ *   from the Check-Out Confirmation Modal.
+ */
+export function useGeoTracking() {
+  const dispatch = useDispatch();
+  const tracking = useSelector((state) => state.tracking);
+
+  const [checkInApi, { isLoading: isCheckingIn }] = useCheckInMutation();
+  const [checkOutApi, { isLoading: isCheckingOut }] = useCheckOutMutation();
+  const { launchWatcher, flushQueueNow } = useTrackerLifecycleActions();
 
   const checkInAndStartTracking = useCallback(async () => {
     const nowIso = new Date().toISOString();
@@ -250,95 +282,89 @@ export function useGeoTracking() {
         timestamp: initialPoint.timestamp,
       }).unwrap();
 
-      const intervalSec = res?.tracking?.intervalSeconds || 30;
+      const { intervalSeconds, checkInIso } = extractSessionPayload(res);
+
       dispatch(
         startDutySession({
-          checkInIso: nowIso,
-          intervalSeconds: intervalSec,
+          checkInIso: checkInIso || nowIso,
+          intervalSeconds,
           trackingStatus: navigator.onLine ? "active" : "paused_offline",
         })
       );
 
-      dispatch(
-        recordEmployeeCheckIn({
-          employeeId: mappedLocalEmpId,
-          employeeName: user?.name || "Rose Akter",
-          team: user?.team || "Dhaka North",
-          timeLabel: formatTime(nowIso),
-          locationLabel:
-            res?.attendance?.location ||
-            `${initialPoint.lat.toFixed(4)}, ${initialPoint.lng.toFixed(4)}`,
-          accuracy: initialPoint.accuracy,
-        })
-      );
+      await launchWatcher(intervalSeconds);
+      await transmitBackgroundLocationPoint(initialPoint);
 
-      await transmitPoint(initialPoint);
-      await launchWatcher(intervalSec);
-      toast.success(`Checked in! Live GPS active (±${initialPoint.accuracy}m)`);
+      toast.success(`Checked in! Background GPS active (±${initialPoint.accuracy}m)`);
     } catch (err) {
-      let msg = err?.data?.message || err?.message || "Unable to start GPS Check-In.";
+      let msg = err?.data?.message || err?.message || "Unable to complete Check-In.";
       if (err?.code === 1) {
         dispatch(setPermissionState("denied"));
-        msg = "Location permission denied. Please enable GPS access in your browser/device settings.";
+        msg = "Location permission denied. Please enable GPS access in your device settings.";
       } else if (err?.code === 2) {
         msg = "GPS position unavailable. Move near an open sky or turn on Location Services.";
       } else if (err?.code === 3) {
         msg = "GPS lock timed out. Please tap retry.";
       }
-      await stopTrackingCompletely();
+      await stopBackgroundTracking();
       dispatch(endDutySession({ checkOutIso: null }));
       dispatch(setGpsError(msg));
       toast.error(msg);
     }
-  }, [
-    checkInApi,
-    dispatch,
-    launchWatcher,
-    mappedLocalEmpId,
-    stopTrackingCompletely,
-    transmitPoint,
-    user,
-  ]);
+  }, [checkInApi, dispatch, launchWatcher]);
 
-  const checkOutAndStopTracking = useCallback(async () => {
-    await stopTrackingCompletely();
-    const outIso = new Date().toISOString();
-    const totalHours = formatDurationHours(tracking.checkInIso, outIso);
+  /**
+   * Manual Confirmed Check-Out ONLY.
+   * Refuses execution unless explicitly called with { confirmed: true } from the Confirmation Modal.
+   */
+  const checkOutAndStopTracking = useCallback(
+    async ({ confirmed = false } = {}) => {
+      if (!confirmed) {
+        return false;
+      }
 
-    try {
-      await checkOutApi({
-        lat: tracking.currentPosition?.lat ?? null,
-        lng: tracking.currentPosition?.lng ?? null,
-        timestamp: outIso,
-      }).unwrap();
-    } catch {
-      // Allow UI checkout even if temporarily offline; queue already synced
-    }
+      const outIso = new Date().toISOString();
 
-    dispatch(endDutySession({ checkOutIso: outIso }));
-    dispatch(
-      recordEmployeeCheckOut({
-        employeeId: mappedLocalEmpId,
-        employeeName: user?.name || "Rose Akter",
-        timeLabel: formatTime(outIso),
-        totalHours,
-      })
-    );
-    toast.success(`Checked out at ${formatTime(outIso)} — GPS tracking stopped`);
-  }, [
-    checkOutApi,
-    dispatch,
-    mappedLocalEmpId,
-    stopTrackingCompletely,
-    tracking.checkInIso,
-    tracking.currentPosition,
-    user,
-  ]);
+      try {
+        // Flush any remaining queued GPS points before finalizing Check-Out
+        await flushBackgroundOfflineQueue();
+
+        // Capture latest GPS point if possible for final check-out coordinate
+        let finalLat = tracking.currentPosition?.lat ?? null;
+        let finalLng = tracking.currentPosition?.lng ?? null;
+        try {
+          const fresh = await getCurrentOneShotPosition();
+          finalLat = fresh.lat;
+          finalLng = fresh.lng;
+        } catch {
+          // use last known position if fresh fix unavailable
+        }
+
+        await checkOutApi({
+          lat: finalLat,
+          lng: finalLng,
+          timestamp: outIso,
+        }).unwrap();
+
+        await stopBackgroundTracking();
+        dispatch(endDutySession({ checkOutIso: outIso }));
+        toast.success(`Checked out at ${formatTime(outIso)} — GPS tracking stopped`);
+        return true;
+      } catch (err) {
+        toast.error(err?.data?.message || "Check-out request failed. You remain On Duty.");
+        return false;
+      }
+    },
+    [checkOutApi, dispatch, tracking.currentPosition]
+  );
 
   return {
     tracking,
+    isCheckingIn,
+    isCheckingOut,
     checkInAndStartTracking,
     checkOutAndStopTracking,
     manualSyncOfflineQueue: () => flushQueueNow(false),
+    openLocationSettings: openNativeLocationSettings,
   };
 }

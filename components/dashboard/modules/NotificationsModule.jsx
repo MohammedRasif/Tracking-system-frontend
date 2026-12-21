@@ -1,24 +1,43 @@
 "use client";
 
-import React from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, { useMemo } from "react";
+import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import { Bell, CheckCheck, MapPin, AlertTriangle, Briefcase } from "lucide-react";
-import { markAllNotificationsRead, markNotificationRead } from "@/store/slices/appDataSlice";
+import {
+  useGetNotificationsQuery,
+  useMarkAllNotificationsReadApiMutation,
+  useMarkNotificationReadApiMutation,
+} from "@/store/api/baseApi";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-export function NotificationsModule({ role = "admin" }) {
-  const dispatch = useDispatch();
-  const { notifications } = useSelector((state) => state.appData);
-  const scoped = notifications.filter((n) => n.roleScope?.includes(role));
+export function NotificationsModule() {
+  const liveNotifications = useSelector((state) => state.appData.liveNotifications);
+  const { data: notifRes, isLoading } = useGetNotificationsQuery();
+  const [markRead] = useMarkNotificationReadApiMutation();
+  const [markAllRead] = useMarkAllNotificationsReadApiMutation();
+
+  const items = useMemo(() => {
+    const apiList = notifRes?.data || (Array.isArray(notifRes) ? notifRes : []);
+    return [...liveNotifications, ...(Array.isArray(apiList) ? apiList : [])];
+  }, [liveNotifications, notifRes]);
 
   const iconForType = (type) => {
     if (type === "checkin") return MapPin;
     if (type === "visit") return Briefcase;
     if (type === "alert") return AlertTriangle;
     return Bell;
+  };
+
+  const handleMarkAll = async () => {
+    try {
+      await markAllRead().unwrap();
+      toast.success("All notifications marked as read");
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to update notifications");
+    }
   };
 
   return (
@@ -32,24 +51,19 @@ export function NotificationsModule({ role = "admin" }) {
             Live duty alerts, GPS check-ins, and field visit updates.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            dispatch(markAllNotificationsRead());
-            toast.success("All notifications marked as read");
-          }}
-        >
+        <Button variant="secondary" onClick={handleMarkAll} disabled={items.length === 0}>
           <CheckCheck className="h-4.5 w-4.5" />
           Mark all read
         </Button>
       </div>
 
       <div className="space-y-3.5">
-        {scoped.map((item) => {
+        {items.map((item, idx) => {
+          const itemId = item.id || item._id || idx;
           const Icon = iconForType(item.type);
           return (
             <Card
-              key={item.id}
+              key={itemId}
               className={`p-5 flex items-start justify-between gap-4 border-l-4 ${
                 item.type === "alert" ? "border-l-amber-500" : "border-l-[#1B5139]"
               } ${item.read ? "opacity-80" : ""}`}
@@ -70,21 +84,23 @@ export function NotificationsModule({ role = "admin" }) {
                     {!item.read && <Badge variant="success">New</Badge>}
                   </div>
                   <p className="text-[15px] text-[#52675C] mt-1">{item.message}</p>
-                  <p className="text-xs text-[#6F8578] mt-1.5">{item.time}</p>
+                  {item.time && <p className="text-xs text-[#6F8578] mt-1.5">{item.time}</p>}
                 </div>
               </div>
-              {!item.read && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => dispatch(markNotificationRead(item.id))}
-                >
+              {!item.read && item.id && (
+                <Button size="sm" variant="ghost" onClick={() => markRead(item.id)}>
                   Mark read
                 </Button>
               )}
             </Card>
           );
         })}
+
+        {!isLoading && items.length === 0 && (
+          <Card className="p-10 text-center text-sm text-[#52675C]">
+            No notifications yet.
+          </Card>
+        )}
       </div>
     </div>
   );

@@ -28,9 +28,6 @@ export default function ForgotPasswordPage() {
       // Store user email in Redux store so it is automatically sent together with OTP on verify
       dispatch(setResetEmail(cleaned));
       toast.success(res?.message || "Verification OTP sent to your email.");
-      if (res?.demoOtp) {
-        toast.info(`Demo Mode OTP: ${res.demoOtp}`, { duration: 7000 });
-      }
       router.push("/verify-otp");
     } catch (err) {
       toast.error(err?.data?.message || "Unable to send OTP. Please check your email.");
@@ -73,7 +70,7 @@ export default function ForgotPasswordPage() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="rose@fieldtrack.io"
+                    placeholder="name@company.com"
                     className="pl-10"
                     required
                   />

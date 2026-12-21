@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Briefcase, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useActiveSessionBootstrap } from "@/hooks/useGeoTracking";
 
 const TABS = [
   { href: "/employee", label: "Home", icon: Home, exact: true },
@@ -14,6 +15,7 @@ const TABS = [
 
 export function EmployeeShell({ children }) {
   const pathname = usePathname();
+  useActiveSessionBootstrap();
 
   return (
     <div className="min-h-screen ft-app-bg sm:py-5 sm:px-4 flex justify-center">
