@@ -2,8 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { Users, UserCheck, Radio, UserX, ArrowUpRight, MapPin, Clock } from "lucide-react";
+import { setLiveEmployees } from "@/store/slices/appDataSlice";
+import { useGetLiveLocationsQuery } from "@/store/api/baseApi";
 import {
   ResponsiveContainer,
   BarChart,
@@ -20,9 +22,18 @@ import { Avatar } from "@/components/ui/avatar";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 
 export function OverviewModule({ role = "admin" }) {
+  const dispatch = useDispatch();
   const { employees, notifications } = useSelector((state) => state.appData);
   const user = useSelector((state) => state.auth.user);
-  const [selectedMapEmp, setSelectedMapEmp] = useState("emp-101");
+  const [selectedMapEmp, setSelectedMapEmp] = useState(null);
+  const { data: liveResponse } = useGetLiveLocationsQuery();
+
+  React.useEffect(() => {
+    const incoming = liveResponse?.data || (Array.isArray(liveResponse) ? liveResponse : null);
+    if (incoming && incoming.length > 0 && process.env.NEXT_PUBLIC_API_BASE_URL) {
+      dispatch(setLiveEmployees(incoming));
+    }
+  }, [liveResponse, dispatch]);
 
   const scopedEmployees = useMemo(() => {
     if (role === "manager") {

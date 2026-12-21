@@ -1,26 +1,47 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { DEMO_ACCOUNTS } from "@/lib/mockData";
-import { getDemoPasswords, saveDemoPassword } from "@/store/slices/authSlice";
+import {
+  getDemoPasswords,
+  logout,
+  saveDemoPassword,
+  setAuthTokens,
+} from "@/store/slices/authSlice";
+import {
+  getNativeRefreshToken,
+  isNativeCapacitorPlatform,
+} from "@/services/platformAuth";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+function resolveApiBaseUrl() {
+  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (!raw) return "";
+  if (raw.endsWith("/api/v1") || raw.includes("/api/")) return raw;
+  return `${raw}/api/v1`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 const DEMO_OTP_CODE = "123456";
 
 const rawBaseQuery = fetchBaseQuery({
-  baseUrl: API_BASE_URL || "/api",
+  baseUrl: API_BASE_URL || "/api/v1",
   credentials: "include",
   prepareHeaders: (headers, { getState }) => {
     const token = getState()?.auth?.token;
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
+    if (isNativeCapacitorPlatform()) {
+      headers.set("x-client-platform", "mobile");
+    }
     return headers;
   },
 });
 
 /**
- * Hybrid Base Query:
- * - Calls real Express.js REST API whenever NEXT_PUBLIC_API_BASE_URL is configured.
- * - Seamlessly runs built-in demo handlers when running frontend-only without backend.
+ * Re-auth wrapper:
+ * - On live Express backend, automatically refreshes expired 15-minute access tokens
+ *   via POST /api/v1/auth/refresh (sending x-refresh-token header on native mobile
+ *   or HttpOnly cookie on Web) and retries the original request transparently.
+ * - Falls back cleanly to built-in demo data when NEXT_PUBLIC_API_BASE_URL is empty.
  */
 const hybridBaseQuery = async (args, api, extraOptions) => {
   if (!API_BASE_URL) {
@@ -28,7 +49,6 @@ const hybridBaseQuery = async (args, api, extraOptions) => {
     const url = typeof args === "string" ? args : args.url;
     const body = typeof args === "string" ? {} : args.body || {};
 
-    // Demo Auth: Login (pre-registered emails only — no public registration)
     if (url === "/auth/login") {
       const email = (body.email || "").trim().toLowerCase();
       const matched = DEMO_ACCOUNTS.find((a) => a.email.toLowerCase() === email);
@@ -56,11 +76,11 @@ const hybridBaseQuery = async (args, api, extraOptions) => {
           success: true,
           user: safeUser,
           accessToken: `demo-${safeUser.role}-jwt-token`,
+          refreshToken: isNativeCapacitorPlatform() ? `demo-${safeUser.role}-refresh-token` : undefined,
         },
       };
     }
 
-    // Demo Auth: Step 1 — Forgot Password (send OTP)
     if (url === "/auth/forgot-password") {
       const email = (body.email || "").trim().toLowerCase();
       const exists = DEMO_ACCOUNTS.some((a) => a.email.toLowerCase() === email);
@@ -81,7 +101,6 @@ const hybridBaseQuery = async (args, api, extraOptions) => {
       };
     }
 
-    // Demo Auth: Step 2 — Verify OTP (email from store + otp)
     if (url === "/auth/verify-otp") {
       const email = (body.email || "").trim().toLowerCase();
       const otp = String(body.otp || "").trim();
@@ -104,7 +123,6 @@ const hybridBaseQuery = async (args, api, extraOptions) => {
       };
     }
 
-    // Demo Auth: Step 3 — Reset Password (updates password & clears reset session)
     if (url === "/auth/reset-password") {
       const email = (body.email || "").trim().toLowerCase();
       const { resetToken, newPassword, confirmPassword } = body;
@@ -132,13 +150,105 @@ const hybridBaseQuery = async (args, api, extraOptions) => {
       };
     }
 
-    if (url.startsWith("/attendance")) return { data: state.appData.attendance };
-    if (url.startsWith("/field-visits")) return { data: state.appData.fieldVisits };
-    if (url.startsWith("/notifications")) return { data: state.appData.notifications };
-    return { data: { ok: true, mode: "demo" } };
+    if (url === "/attendance/active-session") {
+      return {
+        data: {
+          trackingActive: Boolean(state.tracking.isOnDuty),
+          checkInTime: state.tracking.checkInIso,
+          tracking: { intervalSeconds: state.tracking.intervalSeconds || 30 },
+        },
+      };
+    }
+
+    if (url === "/attendance/check-in") {
+      return {
+        data: {
+          success: true,
+          trackingActive: true,
+          tracking: { intervalSeconds: state.appData.settings?.gpsIntervalSeconds || 30 },
+        },
+      };
+    }
+
+    if (url === "/attendance/check-out") {
+      return {
+        data: {
+          success: true,
+          trackingActive: false,
+        },
+      };
+    }
+
+    if (url.startsWith("/locations/live")) {
+      return { data: { data: state.appData.employees } };
+    }
+
+    if (url.startsWith("/locations/history/")) {
+      const cleanPath = url.replace("/locations/history/", "");
+      const [empId] = cleanPath.split("?");
+      const route = state.appData.routeHistory[empId] || state.appData.routeHistory["emp-101"];
+      return { data: route };
+    }
+
+    if (url.startsWith("/attendance")) return { data: { data: state.appData.attendance } };
+    if (url.startsWith("/field-visits")) return { data: { data: state.appData.fieldVisits } };
+    if (url.startsWith("/notifications")) return { data: { data: state.appData.notifications } };
+    return { data: { success: true, mode: "demo" } };
   }
 
-  return rawBaseQuery(args, api, extraOptions);
+  let result = await rawBaseQuery(args, api, extraOptions);
+
+  // Automatic 401 refresh interceptor (Web HttpOnly cookie + Native Capacitor x-refresh-token)
+  const reqUrl = typeof args === "string" ? args : args.url || "";
+  const isAuthPublicEndpoint =
+    reqUrl.includes("/auth/login") ||
+    reqUrl.includes("/auth/refresh") ||
+    reqUrl.includes("/auth/forgot-password") ||
+    reqUrl.includes("/auth/verify-otp") ||
+    reqUrl.includes("/auth/reset-password");
+
+  if (result.error && result.error.status === 401 && !isAuthPublicEndpoint) {
+    const isNative = isNativeCapacitorPlatform();
+    const storedRefresh =
+      api.getState()?.auth?.refreshToken || (isNative ? await getNativeRefreshToken() : null);
+
+    const refreshHeaders = {};
+    if (isNative) {
+      refreshHeaders["x-client-platform"] = "mobile";
+      if (storedRefresh) {
+        refreshHeaders["x-refresh-token"] = storedRefresh;
+      }
+    }
+
+    const refreshResult = await rawBaseQuery(
+      {
+        url: "/auth/refresh",
+        method: "POST",
+        headers: refreshHeaders,
+      },
+      api,
+      extraOptions
+    );
+
+    const newAccessToken =
+      refreshResult?.data?.accessToken || refreshResult?.data?.token || null;
+    const rotatedRefreshToken = refreshResult?.data?.refreshToken || null;
+
+    if (newAccessToken) {
+      api.dispatch(
+        setAuthTokens({
+          token: newAccessToken,
+          refreshToken: rotatedRefreshToken || storedRefresh,
+        })
+      );
+      // Retry original request with refreshed access token
+      result = await rawBaseQuery(args, api, extraOptions);
+    } else {
+      api.dispatch(logout());
+    }
+  }
+
+  return result;
 };
 
 export const baseApi = createApi({
@@ -146,12 +256,15 @@ export const baseApi = createApi({
   baseQuery: hybridBaseQuery,
   tagTypes: ["Auth", "Attendance", "Locations", "FieldVisits", "Notifications", "Settings"],
   endpoints: (builder) => ({
-    // Auth & Password Recovery (No public register endpoint)
+    // Auth & Password Recovery
     login: builder.mutation({
       query: (body) => ({
         url: "/auth/login",
         method: "POST",
         body,
+        headers: isNativeCapacitorPlatform()
+          ? { "x-client-platform": "mobile" }
+          : undefined,
       }),
     }),
     forgotPassword: builder.mutation({
@@ -186,14 +299,41 @@ export const baseApi = createApi({
       providesTags: ["Auth"],
     }),
 
-    // Core Tracking & Field Endpoints
+    // Active Session & Attendance Check-In / Check-Out
+    getActiveSession: builder.query({
+      query: () => "/attendance/active-session",
+      providesTags: ["Attendance"],
+    }),
+    checkIn: builder.mutation({
+      query: (body) => ({
+        url: "/attendance/check-in",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Attendance", "Locations"],
+    }),
+    checkOut: builder.mutation({
+      query: (body) => ({
+        url: "/attendance/check-out",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Attendance", "Locations"],
+    }),
     getAttendance: builder.query({
       query: () => "/attendance",
       providesTags: ["Attendance"],
     }),
-    getFieldVisits: builder.query({
-      query: () => "/field-visits",
-      providesTags: ["FieldVisits"],
+
+    // Live GPS Tracking & Route History
+    getLiveLocations: builder.query({
+      query: () => "/locations/live",
+      providesTags: ["Locations"],
+    }),
+    getLocationHistory: builder.query({
+      query: ({ employeeId, date }) =>
+        `/locations/history/${encodeURIComponent(employeeId)}?date=${encodeURIComponent(date)}`,
+      providesTags: ["Locations"],
     }),
     postLocationPing: builder.mutation({
       query: (body) => ({
@@ -201,7 +341,6 @@ export const baseApi = createApi({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Locations"],
     }),
     syncOfflineLocations: builder.mutation({
       query: (points) => ({
@@ -210,6 +349,12 @@ export const baseApi = createApi({
         body: { points },
       }),
       invalidatesTags: ["Locations"],
+    }),
+
+    // Field Visits
+    getFieldVisits: builder.query({
+      query: () => "/field-visits",
+      providesTags: ["FieldVisits"],
     }),
   }),
 });
@@ -221,8 +366,14 @@ export const {
   useResetPasswordMutation,
   useLogoutApiMutation,
   useGetMeQuery,
+  useGetActiveSessionQuery,
+  useLazyGetActiveSessionQuery,
+  useCheckInMutation,
+  useCheckOutMutation,
   useGetAttendanceQuery,
-  useGetFieldVisitsQuery,
+  useGetLiveLocationsQuery,
+  useGetLocationHistoryQuery,
   usePostLocationPingMutation,
   useSyncOfflineLocationsMutation,
+  useGetFieldVisitsQuery,
 } = baseApi;

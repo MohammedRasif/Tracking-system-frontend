@@ -3,21 +3,30 @@
 import { io } from "socket.io-client";
 
 let socketInstance = null;
+let currentSocketToken = null;
 
 /**
  * Socket.IO Client Wrapper
- * Connects to NEXT_PUBLIC_SOCKET_URL when configured; otherwise gracefully runs in local demo stream mode.
+ * Connects to NEXT_PUBLIC_SOCKET_URL with JWT auth handshake:
+ * io(process.env.NEXT_PUBLIC_SOCKET_URL, { auth: { token: accessToken } })
  */
 export function getSocketClient(token) {
   const url = process.env.NEXT_PUBLIC_SOCKET_URL;
   if (!url) return null;
 
+  if (socketInstance && currentSocketToken !== token) {
+    socketInstance.disconnect();
+    socketInstance = null;
+  }
+
   if (!socketInstance) {
+    currentSocketToken = token || null;
     socketInstance = io(url, {
       transports: ["websocket", "polling"],
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000,
       auth: token ? { token } : undefined,
     });
   }
@@ -36,5 +45,6 @@ export function disconnectSocket() {
   if (socketInstance) {
     socketInstance.disconnect();
     socketInstance = null;
+    currentSocketToken = null;
   }
 }

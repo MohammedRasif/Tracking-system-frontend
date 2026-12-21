@@ -47,7 +47,8 @@ export default function LoginPage() {
       const res = await loginApi({ email: email.trim(), password }).unwrap();
       const user = res.user;
       const token = res.accessToken || res.token;
-      dispatch(loginSuccess({ user, token }));
+      const refreshToken = res.refreshToken || null;
+      dispatch(loginSuccess({ user, token, refreshToken }));
       toast.success(`Welcome back, ${user.name}`);
       router.push(ROLE_META[user.role]?.homeRoute || "/employee");
     } catch (err) {

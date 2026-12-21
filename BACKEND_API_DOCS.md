@@ -25,8 +25,8 @@ All protected routes require header: `Authorization: Bearer <accessToken>`
 
 | Method | Endpoint | Access | Request Body | Success Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/login` | Public (Rate-limited) | `{ "email": "rose@fieldtrack.io", "password": "..." }` | `{ "success": true, "accessToken": "<jwt>", "user": { "id", "employeeId", "name", "email", "role", "designation", "department", "team", "phone" } }` + `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Strict` |
-| `POST` | `/auth/refresh` | Cookie (`refreshToken`) | *(none)* | `{ "success": true, "accessToken": "<new-jwt>" }` |
+| `POST` | `/auth/login` | Public (Rate-limited) | `{ "email": "rose@fieldtrack.io", "password": "..." }` *(Native APK sends header `x-client-platform: mobile`)* | `{ "success": true, "accessToken": "<jwt>", "refreshToken": "<mobile-only>", "user": { "id", "employeeId", "name", "email", "role", "designation", "department", "team", "phone" } }` + `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Strict` |
+| `POST` | `/auth/refresh` | Web Cookie OR Mobile Header (`x-refresh-token`) | *(none)* | `{ "success": true, "accessToken": "<new-jwt>", "refreshToken": "<rotated-mobile-token>" }` |
 | `POST` | `/auth/logout` | Authenticated | *(none)* | Clears `refreshToken` cookie & revokes token in DB → `{ "success": true }` |
 | `GET` | `/auth/me` | Authenticated | *(none)* | `{ "success": true, "user": { ... } }` |
 | `POST` | `/auth/forgot-password` | Public (Rate-limited: 3 req / 15 min per IP & email) | `{ "email": "rose@fieldtrack.io" }` | `{ "success": true, "message": "6-digit verification OTP sent to your email." }` |
@@ -47,7 +47,8 @@ All protected routes require header: `Authorization: Bearer <accessToken>`
 
 | Method | Endpoint | Access | Request Body / Query | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/attendance/check-in` | `employee` | `{ "lat": 23.7925, "lng": 90.4078, "accuracy": 9, "timestamp": "ISO" }` | `{ "success": true, "attendance": { "id", "date", "checkIn", "location", "status": "On Duty" } }` |
+| `GET` | `/attendance/active-session` | `employee` | *(none)* | `{ "trackingActive": true, "checkInTime": "ISO", "tracking": { "intervalSeconds": 30 } }` |
+| `POST` | `/attendance/check-in` | `employee` | `{ "lat": 23.7925, "lng": 90.4078, "accuracy": 9, "timestamp": "ISO" }` | `{ "success": true, "trackingActive": true, "tracking": { "intervalSeconds": 30 }, "attendance": { "id", "date", "checkIn", "location", "status": "On Duty" } }` |
 | `POST` | `/attendance/check-out` | `employee` | `{ "lat": 23.7841, "lng": 90.4120, "timestamp": "ISO" }` | `{ "success": true, "attendance": { "id", "checkIn", "checkOut", "totalHours", "status": "Completed" } }` |
 | `GET` | `/attendance` | `admin`, `manager` | Query: `?search=&date=` | `{ "data": [{ "id", "employeeId", "employeeName", "team", "date", "checkIn", "checkOut", "totalHours", "location", "verified", "status" }] }` |
 | `GET` | `/attendance/my` | `employee` | Query: `?limit=30` | `{ "data": [...] }` (authenticated employee's own attendance history) |
@@ -58,7 +59,7 @@ All protected routes require header: `Authorization: Bearer <accessToken>`
 
 | Method | Endpoint | Access | Request Body / Query | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/locations/ping` | `employee` (On Duty) | `{ "lat": 23.7925, "lng": 90.4078, "accuracy": 9, "timestamp": "ISO" }` | Saves GPS point, reverse-geocodes via backend Google Geocoding API (cached), broadcasts via Socket.IO → `{ "success": true }` |
+| `POST` | `/locations/ping` | `employee` (On Duty) | `{ "lat": 23.7925, "lng": 90.4078, "accuracy": 9, "speed": 14, "batteryLevel": 84, "isBackground": false, "timestamp": "ISO" }` | Saves GPS point, broadcasts via Socket.IO → `{ "success": true }`. Returns HTTP `409` `{ "trackingActive": false }` if duty ended. |
 | `POST` | `/locations/batch-sync` | `employee` | `{ "points": [{ "lat", "lng", "accuracy", "timestamp", "queuedAt" }] }` | Saves offline-queued GPS points in chronological order → `{ "success": true, "synced": 12 }` |
 | `GET` | `/locations/live` | `admin`, `manager` | Query: `?search=` | `{ "data": [{ "id", "name", "designation", "team", "status", "attendanceStatus", "location": { "lat", "lng", "address", "updatedAt" } }] }` |
 | `GET` | `/locations/history/:employeeId` | `admin`, `manager` | Query: `?date=2026-12-21` | `{ "date": "2026-12-21", "points": [{ "time": "08:56 AM", "lat", "lng", "label" }] }` |
@@ -100,8 +101,10 @@ io(SOCKET_URL, { auth: { token: accessToken } })
   - Managers join room: `team:<manager.team>`
   - Employees join room: `user:<employee.id>`
 - **Events:**
-  - **Client → Server:** `employee:location_update` — `{ lat, lng, accuracy, timestamp }`
-  - **Server → Admin & Team Manager:** `employee:location_broadcast` — `{ employeeId, lat, lng, address, status, updatedAt }`
+  - **Client → Server:** `employee:location_update` — `{ lat, lng, accuracy, speed, batteryLevel, isBackground, timestamp }`
+  - **Server → Admin & Team Manager:** `employee:location_broadcast` — `{ employeeId, lat, lng, address, accuracy, batteryLevel, status, updatedAt }`
+  - **Server → Admin & Team Manager:** `employee:tracking_status` — `{ employeeId, status, trackingActive, updatedAt }`
+  - **Server → Employee:** `tracking:stop` — `{ message }` (immediately halts frontend & Capacitor background tracker)
   - **Server → Admin & Team Manager:** `notification:new` — `{ id, title, message, type, time, read }`
 
 ---
@@ -136,22 +139,15 @@ io(SOCKET_URL, { auth: { token: accessToken } })
 
 ---
 
-## 6. Google Cloud & Google Maps API Keys Guide
+## 6. 100% Free Interactive Maps (Leaflet — Zero API Key Needed)
 
-To enable real Google Maps + automatic street address lookup from GPS coordinates:
+The frontend uses **Leaflet (`leaflet` + `react-leaflet`)** loaded strictly client-side with `next/dynamic(..., { ssr: false })` and 100% free map tiles — **no Google Maps API key or credit card required**:
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/) → Create a project (e.g., `FieldTrack-Prod`) → Enable Billing (Google gives \$200/month free credit, plenty for small/medium teams).
-2. Enable these **2 APIs** under **APIs & Services → Library**:
-   - **Maps JavaScript API** → renders the live interactive Google Map in the browser.
-   - **Geocoding API** → converts GPS `(lat, lng)` into human-readable addresses like `"Banani Road 11, Dhaka"` **on the Backend**.
-3. Create **2 separate restricted API keys** under **APIs & Services → Credentials**:
-   - **Key 1 — Backend Server Key (`GOOGLE_MAPS_SERVER_KEY`)** *(Keep 100% in Backend `.env`!)*:
-     - Application restriction: **IP addresses** (your Express server IP).
-     - API restriction: **Geocoding API** ONLY.
-   - **Key 2 — Browser Map Key (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`)** *(Public browser SDK key)*:
-     - Application restriction: **Websites (HTTP referrers)** → add ONLY `https://your-vercel-app.vercel.app/*` and `http://localhost:3000/*`.
-     - API restriction: **Maps JavaScript API** ONLY.
-     - *(Because it is HTTP-referrer locked and limited to Maps JS only, it cannot be stolen or used on other domains. Leaving it blank automatically uses our built-in interactive map.)*
+- **Street Map:** CartoDB Voyager (`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png`)
+- **OpenStreetMap:** (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`)
+- **Satellite Imagery:** Esri World Imagery (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`)
+
+For backend reverse-geocoding (`lat, lng` → street address), you can use free **OpenStreetMap Nominatim** (`https://nominatim.openstreetmap.org/reverse?format=json&lat=...&lon=...` with a proper `User-Agent` header and coordinate cache) or an optional backend geocoding key.
 
 ---
 
@@ -182,21 +178,15 @@ SMTP_PORT=587
 SMTP_USER=no-reply@yourdomain.com
 SMTP_PASS=your_app_specific_password
 EMAIL_FROM="FieldTrack Security <no-reply@yourdomain.com>"
-
-# Google Maps Server Key (for Backend Geocoding — NEVER expose to frontend)
-GOOGLE_MAPS_SERVER_KEY=AIzaSy...server_key_restricted_to_geocoding
 ```
 
-### Frontend `.env.local` (ONLY Public Non-Secret URLs)
+### Frontend `.env.local` (ONLY 2 Public URLs — Zero Secrets!)
 ```env
 # Point to your deployed Express.js REST API
 NEXT_PUBLIC_API_BASE_URL=https://api.yourdomain.com/api/v1
 
 # Point to your deployed Express.js Socket.IO server
 NEXT_PUBLIC_SOCKET_URL=https://api.yourdomain.com
-
-# Optional: HTTP-referrer-restricted Google Maps JS key (leave empty for built-in map)
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=
 ```
 
 ---

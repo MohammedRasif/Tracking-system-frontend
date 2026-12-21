@@ -1,5 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { DEMO_ACCOUNTS } from "@/lib/mockData";
+import {
+  clearNativeRefreshToken,
+  getSyncStoredRefreshToken,
+  saveNativeRefreshToken,
+} from "@/services/platformAuth";
 
 const STORAGE_KEY = "fieldtrack_auth_user_v1";
 const RESET_STORAGE_KEY = "fieldtrack_pwd_reset_v1";
@@ -8,6 +13,7 @@ const DEMO_PWD_STORAGE_KEY = "fieldtrack_demo_pwds_v1";
 const initialState = {
   user: null,
   token: null,
+  refreshToken: null,
   isAuthenticated: false,
   hydrated: false,
   passwordReset: {
@@ -52,6 +58,7 @@ const authSlice = createSlice({
             if (parsed && parsed.user && parsed.user.role) {
               state.user = parsed.user;
               state.token = parsed.token || "demo-jwt-token";
+              state.refreshToken = parsed.refreshToken || getSyncStoredRefreshToken();
               state.isAuthenticated = true;
             }
           }
@@ -74,25 +81,52 @@ const authSlice = createSlice({
       state.hydrated = true;
     },
     loginSuccess(state, action) {
-      const { user, token } = action.payload;
+      const { user, token, refreshToken } = action.payload;
       state.user = user;
       state.token = token || "demo-jwt-token";
+      if (refreshToken) {
+        state.refreshToken = refreshToken;
+        saveNativeRefreshToken(refreshToken);
+      }
       state.isAuthenticated = true;
       state.hydrated = true;
       if (typeof window !== "undefined") {
         window.localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ user: state.user, token: state.token })
+          JSON.stringify({
+            user: state.user,
+            token: state.token,
+            refreshToken: state.refreshToken,
+          })
+        );
+      }
+    },
+    setAuthTokens(state, action) {
+      const { token, refreshToken } = action.payload || {};
+      if (token) state.token = token;
+      if (refreshToken) {
+        state.refreshToken = refreshToken;
+        saveNativeRefreshToken(refreshToken);
+      }
+      if (typeof window !== "undefined" && state.user) {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            user: state.user,
+            token: state.token,
+            refreshToken: state.refreshToken,
+          })
         );
       }
     },
     switchDemoRole(state, action) {
-      const role = action.payload; // 'admin' | 'manager' | 'employee'
+      const role = action.payload;
       const found = DEMO_ACCOUNTS.find((a) => a.role === role);
       if (found) {
         const { password, ...safeUser } = found;
         state.user = safeUser;
         state.token = `demo-${role}-jwt-token`;
+        state.refreshToken = null;
         state.isAuthenticated = true;
         state.hydrated = true;
         if (typeof window !== "undefined") {
@@ -143,7 +177,9 @@ const authSlice = createSlice({
     logout(state) {
       state.user = null;
       state.token = null;
+      state.refreshToken = null;
       state.isAuthenticated = false;
+      clearNativeRefreshToken();
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -154,6 +190,7 @@ const authSlice = createSlice({
 export const {
   hydrateAuth,
   loginSuccess,
+  setAuthTokens,
   switchDemoRole,
   setResetEmail,
   setResetOtpVerified,

@@ -18,7 +18,6 @@ export function SettingsModule() {
 
   const apiConfigured = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
   const socketConfigured = Boolean(process.env.NEXT_PUBLIC_SOCKET_URL);
-  const mapsConfigured = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -191,9 +190,9 @@ export function SettingsModule() {
                 icon: Radio,
               },
               {
-                name: "Google Maps JavaScript API",
-                env: "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY",
-                connected: mapsConfigured,
+                name: "Leaflet Interactive Street & Satellite Map",
+                env: "100% Free — CartoDB / OpenStreetMap / Esri (No API Key)",
+                connected: true,
                 icon: MapPin,
               },
             ].map((item) => {

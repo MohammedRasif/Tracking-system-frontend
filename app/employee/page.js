@@ -19,6 +19,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InstallPwaBanner } from "@/components/pwa/InstallPwaBanner";
+import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 import { formatDurationHours, formatRelativeTime, formatTime } from "@/lib/utils";
 
 export default function EmployeeHomePage() {
@@ -214,9 +215,20 @@ export default function EmployeeHomePage() {
               </div>
             )}
 
+            <div className="pt-1">
+              <LiveMapCanvas
+                userLocation={tracking.currentPosition}
+                userTrail={tracking.routeTrail}
+                heightClass="h-[195px]"
+                compact
+              />
+            </div>
+
             <p className="text-xs font-semibold text-[#4F665A] flex items-center gap-1.5 pt-2 border-t border-[#1B5139]/10">
               <ShieldCheck className="h-4 w-4 text-[#2E8B3D] shrink-0" />
-              Keep app active while on duty for continuous GPS updates.
+              {tracking.trackerMode === "capacitor_background"
+                ? `Android background service active (every ${tracking.intervalSeconds}s until Check-Out).`
+                : `Live GPS updates every ${tracking.intervalSeconds}s until Check-Out.`}
             </p>
           </div>
         )}

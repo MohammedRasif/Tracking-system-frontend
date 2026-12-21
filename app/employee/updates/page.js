@@ -9,6 +9,7 @@ import { addFieldVisit, completeFieldVisit } from "@/store/slices/appDataSlice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 
 function EmployeeUpdatesInner() {
   const searchParams = useSearchParams();
@@ -92,6 +93,16 @@ function EmployeeUpdatesInner() {
       {/* TAB 1: FIELD VISITS */}
       {tab === "visits" && (
         <div className="space-y-4 animate-enter-3">
+          {myVisits.length > 0 && (
+            <div className="ft-card rounded-md p-2.5">
+              <LiveMapCanvas
+                visitMarkers={myVisits}
+                userLocation={tracking.currentPosition}
+                heightClass="h-[205px]"
+                compact
+              />
+            </div>
+          )}
           <form onSubmit={submitVisit} className="ft-stat-box rounded-md p-5 space-y-3.5">
             <h2 className="font-heading text-lg font-extrabold text-[#14221A]">
               Log Client Field Visit

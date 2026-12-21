@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Radio, Search, RefreshCw, MapPin } from "lucide-react";
-import { simulateLiveMovementTick } from "@/store/slices/appDataSlice";
+import { setLiveEmployees, simulateLiveMovementTick } from "@/store/slices/appDataSlice";
+import { useGetLiveLocationsQuery } from "@/store/api/baseApi";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,17 @@ export function LiveTrackingModule({ role = "admin" }) {
   const { employees } = useSelector((state) => state.appData);
   const { socketConnected, socketMode } = useSelector((state) => state.tracking);
 
-  const [selectedId, setSelectedId] = useState("emp-101");
+  // Fetch initial positions from GET /api/v1/locations/live
+  const { data: liveResponse, refetch } = useGetLiveLocationsQuery();
+
+  useEffect(() => {
+    const incoming = liveResponse?.data || (Array.isArray(liveResponse) ? liveResponse : null);
+    if (incoming && incoming.length > 0 && process.env.NEXT_PUBLIC_API_BASE_URL) {
+      dispatch(setLiveEmployees(incoming));
+    }
+  }, [liveResponse, dispatch]);
+
+  const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
@@ -34,6 +45,14 @@ export function LiveTrackingModule({ role = "admin" }) {
     });
   }, [employees, role, search]);
 
+  const handleRefresh = () => {
+    if (process.env.NEXT_PUBLIC_API_BASE_URL) {
+      refetch();
+    } else {
+      dispatch(simulateLiveMovementTick());
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -42,7 +61,7 @@ export function LiveTrackingModule({ role = "admin" }) {
             Live GPS Map
           </h1>
           <p className="text-[15px] text-[#52675C] mt-1">
-            Real-time employee locations and live duty status.
+            Real-time employee positions via Socket.IO. Click any employee to fly to their location.
           </p>
         </div>
 
@@ -51,11 +70,7 @@ export function LiveTrackingModule({ role = "admin" }) {
             <Radio className="h-4 w-4 animate-pulse" />
             {socketMode === "live" ? "Socket.IO Live" : "Live Stream"}
           </Badge>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => dispatch(simulateLiveMovementTick())}
-          >
+          <Button variant="secondary" size="sm" onClick={handleRefresh}>
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>

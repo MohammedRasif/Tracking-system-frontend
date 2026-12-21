@@ -4,9 +4,11 @@ const initialState = {
   isOnDuty: false,
   checkInIso: null,
   checkOutIso: null,
-  trackingStatus: "idle", // idle | requesting | active | error | paused_offline | simulated
+  intervalSeconds: 30,
+  trackerMode: "web_geolocation", // web_geolocation | capacitor_background
+  trackingStatus: "idle", // idle | requesting | active | error | paused_offline
   permissionState: "prompt", // prompt | granted | denied | unsupported
-  currentPosition: null, // { lat, lng, accuracy, speed, timestamp }
+  currentPosition: null, // { lat, lng, accuracy, speed, batteryLevel, isBackground, timestamp }
   lastSyncedAt: null,
   gpsError: null,
   isOnline: true,
@@ -25,17 +27,30 @@ const trackingSlice = createSlice({
       state.isOnDuty = true;
       state.checkInIso = nowIso;
       state.checkOutIso = null;
-      state.trackingStatus = "requesting";
+      if (action.payload?.intervalSeconds) {
+        state.intervalSeconds = action.payload.intervalSeconds;
+      }
+      if (action.payload?.trackerMode) {
+        state.trackerMode = action.payload.trackerMode;
+      }
+      state.trackingStatus = action.payload?.trackingStatus || "requesting";
       state.gpsError = null;
     },
     endDutySession(state, action) {
       state.isOnDuty = false;
-      state.checkOutIso = action.payload?.checkOutIso || new Date().toISOString();
+      if (action.payload?.checkOutIso !== undefined) {
+        state.checkOutIso = action.payload.checkOutIso;
+      } else {
+        state.checkOutIso = new Date().toISOString();
+      }
       state.trackingStatus = "idle";
       state.gpsError = null;
     },
     setTrackingStatus(state, action) {
       state.trackingStatus = action.payload;
+    },
+    setTrackerMode(state, action) {
+      state.trackerMode = action.payload;
     },
     setPermissionState(state, action) {
       state.permissionState = action.payload;
@@ -45,7 +60,7 @@ const trackingSlice = createSlice({
       state.currentPosition = pos;
       state.gpsError = null;
       state.lastSyncedAt = pos.timestamp || new Date().toISOString();
-      state.routeTrail = [...state.routeTrail.slice(-59), pos];
+      state.routeTrail = [...state.routeTrail.slice(-99), pos];
     },
     setGpsError(state, action) {
       state.gpsError = action.payload;
@@ -63,14 +78,6 @@ const trackingSlice = createSlice({
       state.socketConnected = action.payload.connected;
       state.socketMode = action.payload.mode || state.socketMode;
     },
-    resetDutyDemo(state) {
-      state.isOnDuty = false;
-      state.checkInIso = null;
-      state.checkOutIso = null;
-      state.trackingStatus = "idle";
-      state.routeTrail = [];
-      state.gpsError = null;
-    },
   },
 });
 
@@ -78,13 +85,13 @@ export const {
   startDutySession,
   endDutySession,
   setTrackingStatus,
+  setTrackerMode,
   setPermissionState,
   updateCurrentPosition,
   setGpsError,
   setOnlineStatus,
   setQueuedOfflineCount,
   setSocketState,
-  resetDutyDemo,
 } = trackingSlice.actions;
 
 export default trackingSlice.reducer;

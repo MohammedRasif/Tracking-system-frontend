@@ -472,3 +472,48 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(27, 81, 57, 0.38);
 }
+
+/* Leaflet Custom Markers, Pulsing Pin & Popup Polish */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  z-index: 10 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 8px !important;
+  box-shadow: 0 14px 32px -8px rgba(20, 34, 26, 0.25) !important;
+  border: 1px solid rgba(27, 81, 57, 0.16);
+  padding: 0 !important;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px !important;
+  min-width: 220px;
+}
+
+.ft-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+@keyframes ftMarkerPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+}
+
+.ft-pin-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: rgba(46, 139, 61, 0.42);
+  animation: ftMarkerPulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}

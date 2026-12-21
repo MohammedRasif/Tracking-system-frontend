@@ -5,6 +5,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { MapPin, Clock, CheckCircle2, Plus, Building2 } from "lucide-react";
 import { addFieldVisit, completeFieldVisit } from "@/store/slices/appDataSlice";
+import { Card } from "@/components/ui/card";
+import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -86,6 +88,24 @@ export function FieldVisitsModule({ role = "admin" }) {
           </button>
         ))}
       </div>
+
+      {/* Real Interactive Field Visits Map */}
+      <Card className="overflow-hidden">
+        <div className="ft-panel-header px-5 py-3 flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-base font-bold text-[#14221A]">
+              Field Visit Locations Map
+            </h2>
+            <p className="text-xs text-[#52675C]">
+              Click any pin to view client details and check-in/out times
+            </p>
+          </div>
+          <Badge variant="outline">{filtered.length} Sites</Badge>
+        </div>
+        <div className="p-4">
+          <LiveMapCanvas visitMarkers={filtered} heightClass="h-[320px]" />
+        </div>
+      </Card>
 
       {/* Stylish Redesigned Visit Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
