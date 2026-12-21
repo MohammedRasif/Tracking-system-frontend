@@ -2,13 +2,42 @@ import { createSlice } from "@reduxjs/toolkit";
 import { DEMO_ACCOUNTS } from "@/lib/mockData";
 
 const STORAGE_KEY = "fieldtrack_auth_user_v1";
+const RESET_STORAGE_KEY = "fieldtrack_pwd_reset_v1";
+const DEMO_PWD_STORAGE_KEY = "fieldtrack_demo_pwds_v1";
 
 const initialState = {
   user: null,
   token: null,
   isAuthenticated: false,
   hydrated: false,
+  passwordReset: {
+    email: "",
+    otpVerified: false,
+    resetToken: null,
+    otpRequestedAt: null,
+  },
 };
+
+export function getDemoPasswords() {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(DEMO_PWD_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveDemoPassword(email, newPassword) {
+  if (typeof window === "undefined") return;
+  try {
+    const map = getDemoPasswords();
+    map[email.trim().toLowerCase()] = newPassword;
+    window.localStorage.setItem(DEMO_PWD_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const authSlice = createSlice({
   name: "auth",
@@ -26,8 +55,20 @@ const authSlice = createSlice({
               state.isAuthenticated = true;
             }
           }
+          const rawReset = window.sessionStorage.getItem(RESET_STORAGE_KEY);
+          if (rawReset) {
+            const parsedReset = JSON.parse(rawReset);
+            if (parsedReset && parsedReset.email) {
+              state.passwordReset = {
+                email: parsedReset.email,
+                otpVerified: Boolean(parsedReset.otpVerified),
+                resetToken: parsedReset.resetToken || null,
+                otpRequestedAt: parsedReset.otpRequestedAt || null,
+              };
+            }
+          }
         } catch {
-          // ignore corrupted local storage
+          // ignore corrupted storage
         }
       }
       state.hydrated = true;
@@ -62,6 +103,43 @@ const authSlice = createSlice({
         }
       }
     },
+    setResetEmail(state, action) {
+      const normalized = (action.payload || "").trim().toLowerCase();
+      state.passwordReset = {
+        email: normalized,
+        otpVerified: false,
+        resetToken: null,
+        otpRequestedAt: Date.now(),
+      };
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          RESET_STORAGE_KEY,
+          JSON.stringify(state.passwordReset)
+        );
+      }
+    },
+    setResetOtpVerified(state, action) {
+      const resetToken = action.payload?.resetToken || null;
+      state.passwordReset.otpVerified = true;
+      state.passwordReset.resetToken = resetToken;
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          RESET_STORAGE_KEY,
+          JSON.stringify(state.passwordReset)
+        );
+      }
+    },
+    clearPasswordReset(state) {
+      state.passwordReset = {
+        email: "",
+        otpVerified: false,
+        resetToken: null,
+        otpRequestedAt: null,
+      };
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(RESET_STORAGE_KEY);
+      }
+    },
     logout(state) {
       state.user = null;
       state.token = null;
@@ -73,5 +151,14 @@ const authSlice = createSlice({
   },
 });
 
-export const { hydrateAuth, loginSuccess, switchDemoRole, logout } = authSlice.actions;
+export const {
+  hydrateAuth,
+  loginSuccess,
+  switchDemoRole,
+  setResetEmail,
+  setResetOtpVerified,
+  clearPasswordReset,
+  logout,
+} = authSlice.actions;
+
 export default authSlice.reducer;
