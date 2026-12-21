@@ -59,8 +59,10 @@ export default function WelcomePage() {
 
         {/* Right: Modern Gradient Role Portal Selector */}
         <div className="lg:col-span-7 space-y-5">
-          <div className="ft-card rounded-md p-7">
-            <h2 className="text-2xl font-bold text-[#14221A]">Select Your Workspace</h2>
+          <div className="ft-stat-box rounded-md p-7">
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#14221A]">
+              Select Your Workspace
+            </h2>
             <p className="mt-1.5 text-[15px] text-[#52675C]">
               Role-based access for Admin, Manager, and Employee mobile app.
             </p>

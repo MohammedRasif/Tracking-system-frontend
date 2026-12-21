@@ -30,16 +30,18 @@ export default function EmployeeProfilePage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-[#14221A]">My Profile</h1>
+      <h1 className="animate-enter-1 font-heading text-3xl font-extrabold tracking-tight text-[#14221A]">
+        My Profile
+      </h1>
 
-      {/* Profile Header */}
-      <div className="ft-card rounded-md p-5 flex items-center gap-4">
+      {/* Profile Header Box */}
+      <div className="animate-enter-2 ft-stat-box rounded-md p-5 flex items-center gap-4">
         <Avatar name={user?.name || "Rose Akter"} size="xl" online={tracking.isOnDuty} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-[#14221A] truncate">
+          <h2 className="font-heading text-xl font-extrabold text-[#14221A] truncate">
             {user?.name || "Rose Akter"}
           </h2>
-          <p className="text-sm text-[#52675C] truncate">
+          <p className="text-sm font-semibold text-[#4B6356] truncate">
             {user?.designation || "Senior Field Executive"}
           </p>
           <div className="mt-2">
@@ -48,18 +50,18 @@ export default function EmployeeProfilePage() {
         </div>
       </div>
 
-      {/* Contact Info */}
-      <div className="ft-card rounded-md p-5 space-y-3.5 text-[15px] text-[#2E4639]">
+      {/* Contact Details */}
+      <div className="animate-enter-3 ft-card rounded-md p-5 space-y-3.5 text-[15px] font-semibold text-[#233A2E]">
         <div className="flex items-center gap-3">
-          <Mail className="h-4.5 w-4.5 text-[#1B5139]" />
+          <Mail className="h-5 w-5 text-[#1B5139]" />
           <span>{user?.email || "rose@fieldtrack.io"}</span>
         </div>
         <div className="flex items-center gap-3">
-          <Phone className="h-4.5 w-4.5 text-[#1B5139]" />
+          <Phone className="h-5 w-5 text-[#1B5139]" />
           <span>{user?.phone || "+880 1819-445210"}</span>
         </div>
         <div className="flex items-center gap-3">
-          <MapPin className="h-4.5 w-4.5 text-[#1B5139]" />
+          <MapPin className="h-5 w-5 text-[#1B5139]" />
           <span>
             {user?.department || "Field Sales & Inspection"} · {user?.team || "Dhaka North"}
           </span>
@@ -67,16 +69,16 @@ export default function EmployeeProfilePage() {
       </div>
 
       {/* Install PWA on Phone */}
-      <div className="rounded-md bg-gradient-to-br from-[#E4F3E7] to-[#EFF8F1] border border-[#1B5139]/18 p-5 space-y-3.5">
+      <div className="rounded-md bg-gradient-to-br from-[#E2F3E6] to-[#F0F9F2] border border-[#1B5139]/20 p-5 space-y-3.5">
         <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0">
+          <div className="h-11 w-11 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0 shadow-xs">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-base font-bold text-[#14221A]">
+            <p className="font-heading text-base font-extrabold text-[#14221A]">
               {isInstalled ? "App Installed on Phone" : "Install FieldTrack App"}
             </p>
-            <p className="text-sm text-[#52675C] mt-0.5">
+            <p className="text-sm font-semibold text-[#476053] mt-0.5">
               {isInstalled
                 ? "Running in standalone mode from your home screen."
                 : "Add to your phone Home Screen without needing Play Store or App Store."}
@@ -84,7 +86,7 @@ export default function EmployeeProfilePage() {
           </div>
         </div>
         {!isInstalled && (
-          <Button onClick={promptInstall} className="w-full">
+          <Button onClick={promptInstall} className="w-full font-heading font-bold">
             <Download className="h-4.5 w-4.5" />
             Install App
           </Button>
@@ -94,7 +96,9 @@ export default function EmployeeProfilePage() {
       {/* GPS & Offline Sync */}
       <div className="ft-card rounded-md p-5 space-y-3.5 text-sm">
         <div className="flex items-center justify-between">
-          <span className="text-base font-bold text-[#14221A]">GPS &amp; Offline Sync</span>
+          <span className="font-heading text-base font-extrabold text-[#14221A]">
+            GPS &amp; Offline Sync
+          </span>
           <Badge variant={tracking.isOnline ? "success" : "warning"}>
             {tracking.isOnline ? (
               <>
@@ -108,23 +112,23 @@ export default function EmployeeProfilePage() {
           </Badge>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 rounded-md bg-[#EEF6F0] p-3.5">
+        <div className="grid grid-cols-2 gap-3 rounded-md bg-[#EAF5EC] p-3.5">
           <div>
-            <p className="text-xs text-[#52675C]">Permission</p>
-            <p className="text-[15px] font-bold capitalize text-[#14221A] mt-0.5">
+            <p className="text-xs font-bold text-[#4B6356]">Permission</p>
+            <p className="font-heading text-base font-extrabold capitalize text-[#14221A] mt-0.5">
               {tracking.permissionState}
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#52675C]">Offline Queue</p>
-            <p className="text-[15px] font-bold text-[#14221A] mt-0.5">
+            <p className="text-xs font-bold text-[#4B6356]">Offline Queue</p>
+            <p className="font-heading text-base font-extrabold text-[#14221A] mt-0.5">
               {tracking.queuedOfflineCount} pending
             </p>
           </div>
         </div>
 
         {tracking.queuedOfflineCount > 0 && (
-          <Button variant="secondary" onClick={manualSyncOfflineQueue} className="w-full">
+          <Button variant="secondary" onClick={manualSyncOfflineQueue} className="w-full font-bold">
             <RefreshCw className="h-4 w-4" />
             Sync Queued GPS Points
           </Button>
@@ -133,7 +137,7 @@ export default function EmployeeProfilePage() {
 
       <Button
         variant="outline"
-        className="w-full text-red-700 border-red-200 hover:bg-red-50"
+        className="w-full font-heading font-bold text-red-700 border-red-200 hover:bg-red-50"
         onClick={() => {
           dispatch(logout());
           router.push("/login");

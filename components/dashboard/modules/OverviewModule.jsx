@@ -18,7 +18,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
-import { formatRelativeTime } from "@/lib/utils";
 
 export function OverviewModule({ role = "admin" }) {
   const { employees, notifications } = useSelector((state) => state.appData);
@@ -54,6 +53,7 @@ export function OverviewModule({ role = "admin" }) {
       sub: role === "manager" ? "Assigned to Dhaka North" : "Active workforce",
       icon: Users,
       tone: "bg-gradient-to-br from-[#1B5139] to-[#2B7A47] text-white",
+      glow: "bg-[#2E8B3D]/12",
     },
     {
       label: "Active Employees",
@@ -61,6 +61,7 @@ export function OverviewModule({ role = "admin" }) {
       sub: `${Math.round((stats.active / Math.max(1, stats.total)) * 100)}% checked in today`,
       icon: UserCheck,
       tone: "bg-gradient-to-br from-[#267A37] to-[#42AC47] text-white",
+      glow: "bg-[#45B248]/14",
     },
     {
       label: "Employees on Duty",
@@ -68,6 +69,7 @@ export function OverviewModule({ role = "admin" }) {
       sub: "Live GPS broadcasting",
       icon: Radio,
       tone: "bg-gradient-to-br from-[#164731] to-[#329346] text-white",
+      glow: "bg-[#1B5139]/12",
     },
     {
       label: "Present / Absent",
@@ -75,30 +77,35 @@ export function OverviewModule({ role = "admin" }) {
       sub: `${stats.absent} not checked in`,
       icon: UserX,
       tone: "bg-gradient-to-br from-amber-500 to-orange-500 text-white",
+      glow: "bg-amber-400/15",
     },
   ];
 
   return (
     <div className="space-y-6">
       {/* Fancy Emerald Gradient Hero Banner */}
-      <div className="ft-hero-gradient rounded-md p-6 sm:p-7 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div>
-          <span className="inline-flex items-center gap-2 rounded-md bg-white/15 px-3 py-1 text-xs font-semibold text-[#C6F6D5]">
+      <div className="ft-hero-gradient ft-shimmer-layer animate-enter-1 rounded-md p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="pointer-events-none absolute -top-14 -right-14 h-48 w-48 rounded-full bg-[#8CE65C]/15 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+
+        <div className="relative z-10">
+          <span className="inline-flex items-center gap-2 rounded-md bg-white/15 backdrop-blur-xs border border-white/15 px-3 py-1 text-xs font-semibold text-[#C6F6D5]">
             <span className="h-2 w-2 rounded-full bg-[#8CE65C] animate-pulse" />
             Live Field Tracking Active
           </span>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight">
+          <h1 className="font-heading mt-3 text-3xl sm:text-4xl font-bold tracking-tight">
             Welcome back, {(user?.name || "Admin").split(" ")[0]}
           </h1>
-          <p className="mt-1.5 text-[15px] text-white/85 max-w-xl">
+          <p className="mt-2 text-base text-white/85 max-w-xl">
             {role === "manager"
               ? "Monitor your Dhaka North team's live GPS locations, attendance, and field visits."
               : "Track live employee locations, daily attendance, routes, and field visits in real time."}
           </p>
         </div>
+
         <Link
           href={`${basePath}/live-tracking`}
-          className="inline-flex items-center gap-2 rounded-md bg-white hover:bg-[#EDF7EF] text-[#1B5139] text-[15px] font-semibold px-5 py-3 shadow-sm transition-colors self-start sm:self-auto shrink-0"
+          className="relative z-10 inline-flex items-center gap-2 rounded-md bg-white hover:bg-[#EDF7EF] text-[#1B5139] text-[15px] font-bold px-5 py-3.5 shadow-md transition-all self-start sm:self-auto shrink-0"
         >
           <MapPin className="h-5 w-5" />
           Open Live Map
@@ -106,34 +113,41 @@ export function OverviewModule({ role = "admin" }) {
         </Link>
       </div>
 
-      {/* 4 Elevated KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* 4 Stylish Elevated KPI Boxes (preserving your enlarged typography) */}
+      <div className="animate-enter-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <Card key={kpi.label} className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-[15px] font-semibold text-[#476053]">{kpi.label}</span>
+            <div key={kpi.label} className="ft-stat-box rounded-md p-6">
+              <div
+                className={`pointer-events-none absolute -top-8 -right-8 h-28 w-28 rounded-full blur-xl ${kpi.glow}`}
+              />
+              <div className="relative z-10 flex items-start justify-between gap-3">
+                <span className="font-heading text-[18px] font-semibold text-[#3C5648]">
+                  {kpi.label}
+                </span>
                 <div
-                  className={`h-11 w-11 rounded-md flex items-center justify-center shrink-0 shadow-xs ${kpi.tone}`}
+                  className={`h-12 w-12 rounded-md flex items-center justify-center shrink-0 shadow-sm ring-4 ring-white/80 ${kpi.tone}`}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
               </div>
-              <p className="mt-3 text-3xl font-bold text-[#14221A]">{kpi.value}</p>
-              <p className="mt-1.5 text-sm text-[#52675C]">{kpi.sub}</p>
-            </Card>
+              <p className="font-heading relative z-10 mt-3.5 text-5xl font-bold tracking-tight text-[#14221A]">
+                {kpi.value}
+              </p>
+              <p className="relative z-10 mt-2 text-[16px] text-[#52675C]">{kpi.sub}</p>
+            </div>
           );
         })}
       </div>
 
       {/* Live Map + On-Duty List */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-8">
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="lg:col-span-8 overflow-hidden">
+          <CardHeader className="ft-panel-header flex flex-row items-center justify-between">
             <div>
               <CardTitle>Live Employee Locations</CardTitle>
-              <CardDescription>Click any pin to see current area, speed, and GPS accuracy</CardDescription>
+              <CardDescription>Click any pin to view current area and status</CardDescription>
             </div>
             <Link
               href={`${basePath}/live-tracking`}
@@ -142,24 +156,24 @@ export function OverviewModule({ role = "admin" }) {
               Full Map <ArrowUpRight className="h-4 w-4" />
             </Link>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <LiveMapCanvas
               employees={scopedEmployees.filter(
                 (e) => e.status === "on_duty" || e.status === "active"
               )}
               selectedId={selectedMapEmp}
               onSelectEmployee={setSelectedMapEmp}
-              heightClass="h-[370px]"
+              heightClass="h-[375px]"
             />
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-4 flex flex-col">
-          <CardHeader>
+        <Card className="lg:col-span-4 flex flex-col overflow-hidden">
+          <CardHeader className="ft-panel-header">
             <CardTitle>Employees on Duty</CardTitle>
             <CardDescription>Select a name to locate on map</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2.5 flex-1 overflow-y-auto max-h-[385px]">
+          <CardContent className="p-4 space-y-2.5 flex-1 overflow-y-auto max-h-[405px]">
             {scopedEmployees
               .filter((e) => e.status === "on_duty" || e.status === "active")
               .map((emp) => (
@@ -169,25 +183,22 @@ export function OverviewModule({ role = "admin" }) {
                   onClick={() => setSelectedMapEmp(emp.id)}
                   className={`w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-md border transition-all cursor-pointer ${
                     selectedMapEmp === emp.id
-                      ? "bg-gradient-to-r from-[#E4F3E7] to-[#EFF8F1] border-[#1B5139]/40 shadow-xs"
-                      : "bg-white border-[#1B5139]/10 hover:bg-[#F3F9F4]"
+                      ? "bg-gradient-to-r from-[#E2F3E6] to-[#F3FAF4] border-[#1B5139]/40 border-l-4 border-l-[#1B5139] shadow-xs"
+                      : "bg-white border-[#1B5139]/10 hover:bg-[#F3F9F4] hover:border-[#2E8B3D]/25"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar name={emp.name} size="md" online={emp.status === "on_duty"} />
                     <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-[#14221A] truncate">{emp.name}</p>
+                      <p className="font-heading text-base font-bold text-[#14221A] truncate">
+                        {emp.name}
+                      </p>
                       <p className="text-sm text-[#52675C] truncate">{emp.location.address}</p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <Badge variant={emp.status === "on_duty" ? "success" : "secondary"}>
-                      {emp.status === "on_duty" ? `±${emp.location.accuracy}m` : "Active"}
-                    </Badge>
-                    <p className="text-xs text-[#52675C] mt-1">
-                      {formatRelativeTime(emp.location.updatedAt)}
-                    </p>
-                  </div>
+                  <Badge variant={emp.status === "on_duty" ? "success" : "secondary"}>
+                    {emp.status === "on_duty" ? "On Duty" : "Active"}
+                  </Badge>
                 </button>
               ))}
           </CardContent>
@@ -196,18 +207,18 @@ export function OverviewModule({ role = "admin" }) {
 
       {/* Attendance Chart + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7">
-          <CardHeader>
+        <Card className="lg:col-span-7 overflow-hidden">
+          <CardHeader className="ft-panel-header">
             <CardTitle>Weekly Attendance</CardTitle>
             <CardDescription>Present vs absent breakdown across the week</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-[270px] w-full">
+          <CardContent className="p-5">
+            <div className="h-[275px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={WEEKLY_ATTENDANCE_STATS} barGap={8}>
                   <defs>
                     <linearGradient id="presentBarGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2E8B3D" />
+                      <stop offset="0%" stopColor="#349E44" />
                       <stop offset="100%" stopColor="#1B5139" />
                     </linearGradient>
                   </defs>
@@ -229,8 +240,8 @@ export function OverviewModule({ role = "admin" }) {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="lg:col-span-5 overflow-hidden">
+          <CardHeader className="ft-panel-header flex flex-row items-center justify-between">
             <div>
               <CardTitle>Recent Updates</CardTitle>
               <CardDescription>Latest GPS check-ins and field visits</CardDescription>
@@ -242,18 +253,18 @@ export function OverviewModule({ role = "admin" }) {
               View all
             </Link>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="p-4 space-y-3">
             {notifications.slice(0, 4).map((n) => (
               <div
                 key={n.id}
-                className="flex items-start gap-3 p-3.5 rounded-md bg-gradient-to-r from-[#F4FAF5] to-white border border-[#1B5139]/10"
+                className="flex items-start gap-3.5 p-3.5 rounded-md bg-gradient-to-r from-[#F3FAF4] to-white border border-[#1B5139]/12 border-l-3 border-l-[#2E8B3D]"
               >
                 <div className="h-9 w-9 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0">
                   <Clock className="h-4.5 w-4.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#14221A]">{n.title}</p>
+                    <p className="font-heading text-[15px] font-bold text-[#14221A]">{n.title}</p>
                     <span className="text-xs text-[#52675C]">{n.time}</span>
                   </div>
                   <p className="text-sm text-[#52675C] mt-0.5">{n.message}</p>

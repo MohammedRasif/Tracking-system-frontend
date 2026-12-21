@@ -22,15 +22,13 @@ const appDataSlice = createSlice({
   initialState,
   reducers: {
     updateEmployeeLiveLocation(state, action) {
-      const { employeeId, lat, lng, accuracy, speedKmh, address, status } = action.payload;
+      const { employeeId, lat, lng, address, status } = action.payload;
       const emp = state.employees.find((e) => e.id === employeeId);
       if (emp) {
         emp.location = {
           ...emp.location,
           lat,
           lng,
-          accuracy: accuracy ?? emp.location.accuracy,
-          speedKmh: speedKmh ?? emp.location.speedKmh,
           address: address || emp.location.address,
           updatedAt: new Date().toISOString(),
         };
@@ -46,14 +44,6 @@ const appDataSlice = createSlice({
             ...emp.location,
             lat: Number((emp.location.lat + dLat).toFixed(5)),
             lng: Number((emp.location.lng + dLng).toFixed(5)),
-            accuracy: Math.max(
-              5,
-              Math.min(24, Math.round(emp.location.accuracy + (Math.random() - 0.5) * 3))
-            ),
-            speedKmh: Math.max(
-              0,
-              Math.min(42, Math.round((emp.location.speedKmh || 12) + (Math.random() - 0.5) * 8))
-            ),
             updatedAt: new Date().toISOString(),
           };
         }
@@ -133,7 +123,7 @@ const appDataSlice = createSlice({
       const v = action.payload;
       state.fieldVisits.unshift({
         id: `fv-${Date.now()}`,
-        employeeId: v.employeeId,
+        employeeId: v.employeeId || `emp-${Date.now()}`,
         employeeName: v.employeeName,
         team: v.team || "Dhaka North",
         clientName: v.clientName,

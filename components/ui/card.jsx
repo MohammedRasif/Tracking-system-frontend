@@ -6,13 +6,13 @@ export function Card({ className, ...props }) {
 }
 
 export function CardHeader({ className, ...props }) {
-  return <div className={cn("flex flex-col gap-1 p-5 pb-3", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1 p-5 pb-3.5", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }) {
   return (
     <h3
-      className={cn("text-lg font-bold leading-snug text-[#14221A]", className)}
+      className={cn("font-heading text-xl font-bold leading-snug tracking-tight text-[#14221A]", className)}
       {...props}
     />
   );
@@ -23,5 +23,5 @@ export function CardDescription({ className, ...props }) {
 }
 
 export function CardContent({ className, ...props }) {
-  return <div className={cn("p-5 pt-2", className)} {...props} />;
+  return <div className={cn("p-5 pt-2.5", className)} {...props} />;
 }

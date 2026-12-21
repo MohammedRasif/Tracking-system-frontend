@@ -1,3 +1,11 @@
+@import "@fontsource/plus-jakarta-sans/latin-400.css";
+@import "@fontsource/plus-jakarta-sans/latin-600.css";
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
+@import "@fontsource/plus-jakarta-sans/latin-800.css";
+@import "@fontsource/outfit/latin-600.css";
+@import "@fontsource/outfit/latin-700.css";
+@import "@fontsource/outfit/latin-800.css";
+@import "@fontsource/playfair-display/latin-600.css";
 @import "tailwindcss";
 
 @theme inline {
@@ -11,8 +19,9 @@
   --color-surface-card: #ffffff;
   --color-ink-primary: #14221a;
   --color-ink-muted: #52675c;
-  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --font-display: Georgia, "Cambria", "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: "Outfit", "Plus Jakarta Sans", sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
 }
 
 :root {
@@ -43,53 +52,99 @@ body {
   overflow-x: hidden;
 }
 
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
 /* Soft luminous sage-mint ambient gradient background */
 .ft-app-bg {
   background-color: #f1f7f2;
   background-image:
-    radial-gradient(circle at 12% 8%, rgba(69, 178, 72, 0.09) 0%, transparent 42%),
-    radial-gradient(circle at 88% 18%, rgba(27, 81, 57, 0.08) 0%, transparent 46%),
-    radial-gradient(circle at 50% 95%, rgba(118, 214, 50, 0.07) 0%, transparent 50%),
+    radial-gradient(circle at 12% 8%, rgba(69, 178, 72, 0.1) 0%, transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(27, 81, 57, 0.085) 0%, transparent 46%),
+    radial-gradient(circle at 50% 95%, rgba(118, 214, 50, 0.075) 0%, transparent 50%),
     linear-gradient(155deg, #f4f9f5 0%, #ebf4ed 52%, #f5faf6 100%);
 }
 
-/* Modern elevated card with subtle top-left mint sheen */
+/* Elevated stylish card with subtle mint sheen & crisp border */
 .ft-card {
-  background: linear-gradient(160deg, #ffffff 0%, #ffffff 70%, #f3faf5 100%);
-  border: 1px solid rgba(27, 81, 57, 0.1);
+  background: linear-gradient(160deg, #ffffff 0%, #ffffff 66%, #f1f9f3 100%);
+  border: 1px solid rgba(27, 81, 57, 0.12);
   box-shadow:
-    0 6px 22px -10px rgba(27, 81, 57, 0.12),
+    0 10px 26px -14px rgba(27, 81, 57, 0.15),
     0 2px 6px -2px rgba(20, 34, 26, 0.05);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .ft-card:hover {
-  border-color: rgba(46, 139, 61, 0.22);
+  border-color: rgba(46, 139, 61, 0.26);
   box-shadow:
-    0 12px 28px -12px rgba(27, 81, 57, 0.16),
+    0 16px 34px -14px rgba(27, 81, 57, 0.2),
     0 4px 10px -4px rgba(20, 34, 26, 0.06);
+}
+
+/* Stylish KPI / Stat Box with subtle top gradient strip & soft glow */
+.ft-stat-box {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, #ffffff 0%, #fafdfa 55%, #eaf6ed 100%);
+  border: 1px solid rgba(27, 81, 57, 0.14);
+  box-shadow:
+    0 10px 26px -14px rgba(27, 81, 57, 0.18),
+    0 2px 6px -2px rgba(20, 34, 26, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ft-stat-box::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1b5139 0%, #2e8b3d 55%, #76d632 100%);
+}
+
+.ft-stat-box:hover {
+  transform: translateY(-2px);
+  border-color: rgba(46, 139, 61, 0.32);
+  box-shadow:
+    0 18px 34px -14px rgba(27, 81, 57, 0.24),
+    0 4px 10px -4px rgba(20, 34, 26, 0.07);
+}
+
+/* Tinted header strip for box panels */
+.ft-panel-header {
+  background: linear-gradient(95deg, #eff8f1 0%, #f7fcf8 60%, #ffffff 100%);
+  border-bottom: 1px solid rgba(27, 81, 57, 0.1);
 }
 
 /* Fancy forest-emerald gradient hero banner */
 .ft-hero-gradient {
-  background: linear-gradient(125deg, #153e2b 0%, #1b5139 48%, #287447 100%);
-  box-shadow: 0 14px 32px -14px rgba(21, 62, 43, 0.45);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, #123827 0%, #1b5139 48%, #287948 100%);
+  box-shadow: 0 18px 36px -14px rgba(21, 62, 43, 0.48);
 }
 
 /* Fixed deep-forest emerald gradient sidebar */
 .ft-sidebar-gradient {
-  background: linear-gradient(180deg, #133928 0%, #1a4d36 52%, #1d593d 100%);
-  box-shadow: 4px 0 24px -10px rgba(15, 46, 32, 0.3);
+  background: linear-gradient(180deg, #123626 0%, #194b34 52%, #1e5b3f 100%);
+  box-shadow: 4px 0 26px -10px rgba(15, 46, 32, 0.34);
 }
 
 /* Primary button subtle gradient */
 .ft-btn-gradient {
-  background: linear-gradient(135deg, #184933 0%, #1f5f41 55%, #2b7b48 100%);
-  box-shadow: 0 6px 16px -6px rgba(27, 81, 57, 0.45);
+  background: linear-gradient(135deg, #174731 0%, #1f5f41 55%, #2c7e4a 100%);
+  box-shadow: 0 8px 18px -6px rgba(27, 81, 57, 0.45);
 }
 
 .ft-btn-gradient:hover {
-  background: linear-gradient(135deg, #133c29 0%, #194f35 55%, #23683c 100%);
+  background: linear-gradient(135deg, #123927 0%, #194f35 55%, #23683c 100%);
 }
 
 /* Concentric soft white ripple button from reference Screen 2 */
@@ -115,7 +170,7 @@ body {
 .splash-pattern {
   background-color: #e9f2eb;
   background-image:
-    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.9) 0%, rgba(232, 243, 234, 0.5) 50%, rgba(212, 232, 217, 0.8) 100%),
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.92) 0%, rgba(232, 243, 234, 0.5) 50%, rgba(209, 231, 214, 0.85) 100%),
     linear-gradient(rgba(27, 81, 57, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(27, 81, 57, 0.035) 1px, transparent 1px);
   background-size: 100% 100%, 32px 32px, 32px 32px;
@@ -276,7 +331,130 @@ body {
   animation: dutyBreath 2.6s ease-in-out infinite;
 }
 
-/* Custom subtle scrollbars */
+/* Fancy Mobile & SaaS Motion Keyframes */
+@keyframes floatOrbSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -18px, 0) scale(1.08);
+  }
+}
+
+@keyframes floatOrbAlt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-16px, 14px, 0) scale(1.06);
+  }
+}
+
+@keyframes rippleSonar {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0.14;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+@keyframes handNudge {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-4px) scale(1.06);
+  }
+  65% {
+    transform: translateY(1px) scale(0.97);
+  }
+}
+
+@keyframes cardRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.animate-orb-1 {
+  animation: floatOrbSlow 9s ease-in-out infinite;
+}
+
+.animate-orb-2 {
+  animation: floatOrbAlt 11s ease-in-out infinite;
+}
+
+.animate-ripple-sonar-1 {
+  animation: rippleSonar 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-ripple-sonar-2 {
+  animation: rippleSonar 2.8s cubic-bezier(0.22, 1, 0.36, 1) 1.4s infinite;
+}
+
+.animate-hand-nudge {
+  animation: handNudge 2.4s ease-in-out infinite;
+}
+
+.animate-enter-1 {
+  animation: cardRevealUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.animate-enter-2 {
+  animation: cardRevealUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.animate-enter-3 {
+  animation: cardRevealUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-enter-4 {
+  animation: cardRevealUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.ft-shimmer-layer {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-shimmer-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 100%
+  );
+  animation: shimmerSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

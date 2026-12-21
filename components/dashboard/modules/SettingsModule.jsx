@@ -29,15 +29,17 @@ export function SettingsModule() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#14221A]">Settings</h1>
+        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#14221A]">
+          Settings
+        </h1>
         <p className="text-[15px] text-[#52675C] mt-1">
           Configure tracking intervals, shift rules, and backend connections.
         </p>
       </div>
 
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7">
-          <CardHeader>
+        <Card className="lg:col-span-7 overflow-hidden">
+          <CardHeader className="ft-panel-header">
             <CardTitle>Company &amp; Tracking Rules</CardTitle>
             <CardDescription>Applied across attendance check-in and live GPS</CardDescription>
           </CardHeader>
@@ -167,8 +169,8 @@ export function SettingsModule() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
-          <CardHeader>
+        <Card className="lg:col-span-5 overflow-hidden">
+          <CardHeader className="ft-panel-header">
             <CardTitle>Backend &amp; Map Integrations</CardTitle>
             <CardDescription>
               Set variables in <code>.env.local</code> to connect your Express.js server.

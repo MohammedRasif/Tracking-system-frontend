@@ -10,10 +10,9 @@ import {
   RefreshCw,
   AlertCircle,
   Clock3,
-  Briefcase,
-  History,
   Navigation,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useGeoTracking } from "@/hooks/useGeoTracking";
 import { Avatar } from "@/components/ui/avatar";
@@ -28,7 +27,6 @@ export default function EmployeeHomePage() {
     tracking,
     checkInAndStartTracking,
     checkOutAndStopTracking,
-    startDemoSimulatedGps,
     manualSyncOfflineQueue,
   } = useGeoTracking();
 
@@ -68,82 +66,109 @@ export default function EmployeeHomePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
       {/* Greeting Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="animate-enter-1 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#14221A]">Hey {firstName}</h1>
-          <p className="text-sm text-[#52675C] mt-0.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 border border-[#1B5139]/12 px-2.5 py-0.5 text-xs font-bold text-[#1B5139] shadow-xs mb-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-[#2E8B3D]" />
+            {tracking.isOnDuty ? "Shift Active" : "Ready for Duty"}
+          </span>
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#14221A]">
+            Hey {firstName}
+          </h1>
+          <p className="text-[15px] font-semibold text-[#476053] mt-0.5">
             {tracking.isOnDuty
-              ? "On Duty — Live GPS active"
+              ? "Live GPS location sharing is active"
               : "Good Morning! Mark your attendance"}
           </p>
         </div>
-        <Link href="/employee/profile">
+        <Link
+          href="/employee/profile"
+          className="transition-transform hover:scale-105 active:scale-95"
+        >
           <Avatar name={user?.name || "Rose Akter"} size="lg" online={tracking.isOnDuty} />
         </Link>
       </div>
 
-      <InstallPwaBanner compact />
-
-      {/* Digital Clock */}
-      <div className="text-center pt-1">
-        <p className="text-[42px] font-bold tracking-tight text-[#14221A] leading-none tabular-nums">
-          {timeDisplay}
-        </p>
-        <p className="mt-2 text-sm font-medium text-[#52675C]">{dateDisplay}</p>
+      <div className="animate-enter-1">
+        <InstallPwaBanner compact />
       </div>
 
-      {/* Concentric Ripple Check-In / Check-Out Button */}
-      <div className="flex flex-col items-center justify-center py-1">
+      {/* Bold Digital Clock */}
+      <div className="animate-enter-2 text-center pt-2">
+        <p className="font-heading text-[48px] font-extrabold tracking-tight text-[#14221A] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(27,81,57,0.08)]">
+          {timeDisplay}
+        </p>
+        <p className="mt-2 text-[15px] font-semibold text-[#4A6356]">{dateDisplay}</p>
+      </div>
+
+      {/* Fancy Animated Concentric Ripple Check-In / Check-Out Button */}
+      <div className="animate-enter-3 flex flex-col items-center justify-center py-3">
         <button
           type="button"
           onClick={handleMainAttendanceTap}
           disabled={tracking.trackingStatus === "requesting"}
-          className="group relative flex items-center justify-center focus:outline-none cursor-pointer active:scale-[0.98] transition-transform"
+          className="group relative flex items-center justify-center focus:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-200"
           aria-label={tracking.isOnDuty ? "Check out and stop GPS" : "Check in and start GPS"}
         >
+          {/* Ambient Outward Sonar Wave Rings */}
+          <span
+            className={`pointer-events-none absolute h-[244px] w-[244px] rounded-full border-2 animate-ripple-sonar-1 ${
+              tracking.isOnDuty ? "border-[#2E8B3D]/45" : "border-[#1B5139]/22"
+            }`}
+          />
+          <span
+            className={`pointer-events-none absolute h-[244px] w-[244px] rounded-full border animate-ripple-sonar-2 ${
+              tracking.isOnDuty ? "border-[#45B248]/40" : "border-[#2E8B3D]/20"
+            }`}
+          />
+
           <div
-            className={`h-[244px] w-[244px] flex items-center justify-center transition-all ${
+            className={`relative z-10 h-[246px] w-[246px] flex items-center justify-center transition-all duration-300 ${
               tracking.isOnDuty ? "ripple-ring-active animate-duty-breath" : "ripple-ring"
             }`}
           >
             <div
-              className={`h-[204px] w-[204px] flex items-center justify-center ${
+              className={`h-[206px] w-[206px] flex items-center justify-center transition-all duration-300 ${
                 tracking.isOnDuty ? "ripple-ring-active" : "ripple-ring"
               }`}
             >
               <div
-                className={`h-[166px] w-[166px] flex items-center justify-center ${
+                className={`h-[168px] w-[168px] flex items-center justify-center transition-all duration-300 ${
                   tracking.isOnDuty ? "ripple-ring-active" : "ripple-ring"
                 }`}
               >
                 <div
-                  className={`h-[130px] w-[130px] flex items-center justify-center ${
+                  className={`h-[132px] w-[132px] flex items-center justify-center transition-all duration-300 ${
                     tracking.isOnDuty ? "ripple-ring-active" : "ripple-ring"
                   }`}
                 >
                   <div
-                    className={`h-[98px] w-[98px] rounded-full flex flex-col items-center justify-center gap-1 shadow-md transition-all ${
+                    className={`h-[98px] w-[98px] rounded-full flex flex-col items-center justify-center gap-1 shadow-lg transition-all duration-300 group-hover:scale-105 ${
                       tracking.isOnDuty
-                        ? "ft-btn-gradient text-white"
-                        : "bg-white text-[#14221A] group-hover:bg-[#F5FBF6]"
+                        ? "ft-btn-gradient ft-shimmer-layer text-white ring-4 ring-[#45B248]/25"
+                        : "bg-gradient-to-b from-white to-[#F2F9F4] text-[#14221A] ring-4 ring-[#1B5139]/8"
                     }`}
                   >
                     {tracking.isOnDuty ? (
                       <>
                         <Radio className="h-6 w-6 text-[#8CE65C] animate-pulse" />
-                        <span className="text-sm font-semibold">Check out</span>
+                        <span className="font-heading text-sm font-bold">Check out</span>
                       </>
                     ) : tracking.trackingStatus === "requesting" ? (
                       <>
                         <Navigation className="h-5 w-5 text-[#1B5139] animate-spin" />
-                        <span className="text-xs font-semibold text-[#1B5139]">Locating...</span>
+                        <span className="font-heading text-xs font-bold text-[#1B5139]">
+                          Locating...
+                        </span>
                       </>
                     ) : (
                       <>
-                        <Hand className="h-6 w-6 text-[#D98254]" />
-                        <span className="text-sm font-semibold text-[#14221A]">Check in</span>
+                        <Hand className="h-6 w-6 text-[#D98254] animate-hand-nudge" />
+                        <span className="font-heading text-sm font-bold text-[#14221A]">
+                          Check in
+                        </span>
                       </>
                     )}
                   </div>
@@ -153,24 +178,20 @@ export default function EmployeeHomePage() {
           </div>
         </button>
 
-        {/* Live GPS Status */}
+        {/* Live GPS Status Card (shown only while checked in) */}
         {tracking.isOnDuty && tracking.currentPosition && (
-          <div className="mt-4 w-full ft-card rounded-md p-4 space-y-2.5">
+          <div className="mt-5 w-full ft-stat-box rounded-md p-4 space-y-2.5 animate-enter-1">
             <div className="flex items-center justify-between gap-2">
               <Badge variant="success">
                 <Radio className="h-3.5 w-3.5 animate-pulse" />
-                {tracking.trackingStatus === "simulated"
-                  ? "Demo GPS Active"
-                  : tracking.isOnline
-                  ? "Live GPS Active"
-                  : "Offline Queueing"}
+                {tracking.isOnline ? "Live GPS Active" : "Offline Queueing"}
               </Badge>
-              <span className="text-sm font-bold text-[#1B5139]">
+              <span className="font-heading text-sm font-bold text-[#1B5139]">
                 ±{tracking.currentPosition.accuracy}m
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-[#52675C]">
+            <div className="flex items-center justify-between text-sm font-semibold text-[#476053]">
               <span>
                 {tracking.currentPosition.lat.toFixed(5)}, {tracking.currentPosition.lng.toFixed(5)}
               </span>
@@ -178,7 +199,7 @@ export default function EmployeeHomePage() {
             </div>
 
             {(!tracking.isOnline || tracking.queuedOfflineCount > 0) && (
-              <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
                 <span className="inline-flex items-center gap-1.5">
                   <WifiOff className="h-4 w-4" />
                   {tracking.queuedOfflineCount} queued offline
@@ -186,50 +207,36 @@ export default function EmployeeHomePage() {
                 <button
                   type="button"
                   onClick={manualSyncOfflineQueue}
-                  className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold underline cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> Sync
                 </button>
               </div>
             )}
 
-            <p className="text-xs text-[#52675C] flex items-center gap-1.5 pt-2 border-t border-[#1B5139]/10">
+            <p className="text-xs font-semibold text-[#4F665A] flex items-center gap-1.5 pt-2 border-t border-[#1B5139]/10">
               <ShieldCheck className="h-4 w-4 text-[#2E8B3D] shrink-0" />
               Keep app active while on duty for continuous GPS updates.
             </p>
           </div>
         )}
 
+        {/* GPS Permission Error Card (Clean retry only — no dev/demo text) */}
         {tracking.gpsError && (
-          <div className="mt-4 w-full rounded-md bg-amber-50 border border-amber-200 p-4 space-y-3">
-            <div className="flex items-start gap-2 text-sm text-amber-900">
+          <div className="mt-5 w-full rounded-md bg-amber-50 border border-amber-200 p-4 space-y-3 animate-enter-1">
+            <div className="flex items-start gap-2 text-sm font-semibold text-amber-900">
               <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
               <p>{tracking.gpsError}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" onClick={checkInAndStartTracking} className="flex-1">
-                Retry Real GPS
-              </Button>
-              <Button size="sm" variant="secondary" onClick={startDemoSimulatedGps} className="flex-1">
-                Use Demo GPS
-              </Button>
-            </div>
+            <Button size="sm" onClick={checkInAndStartTracking} className="w-full">
+              Retry GPS Check-in
+            </Button>
           </div>
-        )}
-
-        {!tracking.isOnDuty && !tracking.gpsError && (
-          <button
-            type="button"
-            onClick={startDemoSimulatedGps}
-            className="mt-3 text-sm font-medium text-[#1B5139] hover:underline cursor-pointer"
-          >
-            Testing without GPS? Start Demo Check-in
-          </button>
         )}
       </div>
 
-      {/* 3 Attendance Stat Cards */}
-      <div className="grid grid-cols-3 gap-3 text-center">
+      {/* 3 Bold Attendance Stat Boxes (Staggered Entrance) */}
+      <div className="animate-enter-4 grid grid-cols-3 gap-3 text-center pt-1">
         {[
           {
             label: "Check in",
@@ -248,40 +255,17 @@ export default function EmployeeHomePage() {
         ].map((stat) => (
           <div
             key={stat.label}
-            className="ft-card rounded-md p-3.5 flex flex-col items-center gap-1.5"
+            className="ft-stat-box rounded-md p-4 flex flex-col items-center gap-1.5"
           >
-            <div className="h-9 w-9 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center">
-              <Clock3 className="h-4.5 w-4.5" />
+            <div className="h-10 w-10 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shadow-sm">
+              <Clock3 className="h-5 w-5" />
             </div>
-            <p className="text-[15px] font-bold text-[#14221A]">{stat.value}</p>
-            <p className="text-xs text-[#52675C]">{stat.label}</p>
+            <p className="font-heading text-base font-extrabold text-[#14221A] mt-0.5">
+              {stat.value}
+            </p>
+            <p className="text-xs font-bold text-[#4B6356]">{stat.label}</p>
           </div>
         ))}
-      </div>
-
-      {/* Quick Actions (Field Visits & Attendance History) */}
-      <div>
-        <p className="text-sm font-semibold text-[#476053] mb-2.5">Quick Actions</p>
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { label: "Log Field Visit", href: "/employee/updates?tab=visits", icon: Briefcase },
-            { label: "Attendance History", href: "/employee/updates?tab=attendance", icon: History },
-          ].map((act) => {
-            const Icon = act.icon;
-            return (
-              <Link
-                key={act.label}
-                href={act.href}
-                className="ft-card rounded-md p-4 flex items-center gap-3 hover:border-[#1B5139]/35 transition-all"
-              >
-                <span className="h-10 w-10 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="text-sm font-semibold text-[#14221A]">{act.label}</span>
-              </Link>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

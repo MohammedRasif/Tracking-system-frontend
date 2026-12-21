@@ -25,7 +25,9 @@ export function NotificationsModule({ role = "admin" }) {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#14221A]">Notifications</h1>
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#14221A]">
+            Notifications
+          </h1>
           <p className="text-[15px] text-[#52675C] mt-1">
             Live duty alerts, GPS check-ins, and field visit updates.
           </p>
@@ -48,9 +50,9 @@ export function NotificationsModule({ role = "admin" }) {
           return (
             <Card
               key={item.id}
-              className={`p-5 flex items-start justify-between gap-4 ${
-                item.read ? "opacity-80" : "border-[#1B5139]/25"
-              }`}
+              className={`p-5 flex items-start justify-between gap-4 border-l-4 ${
+                item.type === "alert" ? "border-l-amber-500" : "border-l-[#1B5139]"
+              } ${item.read ? "opacity-80" : ""}`}
             >
               <div className="flex items-start gap-3.5">
                 <div

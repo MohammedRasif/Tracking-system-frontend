@@ -113,7 +113,7 @@ export function DashboardShell({ role = "admin", children }) {
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-base font-bold text-white leading-tight truncate">
+                <p className="font-heading text-lg font-bold tracking-tight text-white leading-tight truncate">
                   FieldTrack
                 </p>
                 <p className="text-xs text-[#A9DFBA] truncate">
@@ -210,7 +210,7 @@ export function DashboardShell({ role = "admin", children }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <p className="text-lg font-bold text-[#14221A] truncate">
+            <p className="font-heading text-xl font-bold tracking-tight text-[#14221A] truncate">
               {role === "manager" ? "Manager Dashboard" : "Admin Dashboard"}
             </p>
           </div>

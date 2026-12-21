@@ -5,28 +5,24 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { MapPin, Clock, CheckCircle2, Plus, Building2 } from "lucide-react";
 import { addFieldVisit, completeFieldVisit } from "@/store/slices/appDataSlice";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Input, Label, Textarea } from "@/components/ui/input";
 
 export function FieldVisitsModule({ role = "admin" }) {
   const dispatch = useDispatch();
-  const { fieldVisits, employees } = useSelector((state) => state.appData);
+  const { fieldVisits } = useSelector((state) => state.appData);
   const [statusFilter, setStatusFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState({
-    employeeId: "emp-101",
+    employeeName: "Rose Akter",
     clientName: "",
     purpose: "",
     address: "",
     notes: "",
   });
-
-  const scopedEmployees =
-    role === "manager" ? employees.filter((e) => e.team === "Dhaka North") : employees;
 
   const filtered = useMemo(() => {
     return fieldVisits.filter((v) => {
@@ -38,26 +34,32 @@ export function FieldVisitsModule({ role = "admin" }) {
 
   const handleAdd = (e) => {
     e.preventDefault();
-    if (!form.clientName.trim()) return;
-    const emp = employees.find((x) => x.id === form.employeeId);
+    if (!form.clientName.trim() || !form.employeeName.trim()) return;
     dispatch(
       addFieldVisit({
         ...form,
-        employeeName: emp?.name || "Rose Akter",
-        team: emp?.team || "Dhaka North",
+        team: "Dhaka North",
         status: "In Progress",
       })
     );
     toast.success(`Logged field visit at ${form.clientName}`);
     setModalOpen(false);
-    setForm({ employeeId: "emp-101", clientName: "", purpose: "", address: "", notes: "" });
+    setForm({
+      employeeName: "Rose Akter",
+      clientName: "",
+      purpose: "",
+      address: "",
+      notes: "",
+    });
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#14221A]">Field Visits</h1>
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#14221A]">
+            Field Visits
+          </h1>
           <p className="text-[15px] text-[#52675C] mt-1">
             Client site check-ins, visit status, GPS address, and notes.
           </p>
@@ -85,58 +87,77 @@ export function FieldVisitsModule({ role = "admin" }) {
         ))}
       </div>
 
+      {/* Stylish Redesigned Visit Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filtered.map((visit) => (
-          <Card key={visit.id} className="p-5 flex flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0">
-                    <Building2 className="h-5 w-5" />
+        {filtered.map((visit) => {
+          const isCompleted = visit.status === "Completed";
+          return (
+            <div
+              key={visit.id}
+              className="ft-card rounded-md overflow-hidden flex flex-col justify-between"
+            >
+              <div
+                className={`h-1 w-full ${
+                  isCompleted
+                    ? "bg-gradient-to-r from-[#1B5139] via-[#2E8B3D] to-[#76D632]"
+                    : "bg-gradient-to-r from-amber-500 to-orange-400"
+                }`}
+              />
+
+              <div className="p-5 space-y-4 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-12 w-12 rounded-md bg-gradient-to-br from-[#1B5139] to-[#2E8B3D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-heading text-lg font-bold text-[#14221A]">
+                        {visit.clientName}
+                      </h3>
+                      <p className="text-sm text-[#52675C]">
+                        {visit.employeeName} · {visit.team}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-[#14221A]">{visit.clientName}</h3>
-                    <p className="text-sm text-[#52675C]">
-                      {visit.employeeName} · {visit.team}
-                    </p>
-                  </div>
+                  <Badge variant={isCompleted ? "success" : "warning"}>{visit.status}</Badge>
                 </div>
-                <Badge variant={visit.status === "Completed" ? "success" : "warning"}>
-                  {visit.status}
-                </Badge>
+
+                <div className="rounded-md bg-gradient-to-r from-[#EFF8F1] to-[#F8FCF9] border border-[#1B5139]/10 border-l-3 border-l-[#2E8B3D] px-3.5 py-2.5">
+                  <p className="font-heading text-[15px] font-bold text-[#1B5139]">
+                    {visit.purpose}
+                  </p>
+                  <p className="mt-1 text-sm text-[#4F6559] leading-relaxed">{visit.notes}</p>
+                </div>
               </div>
 
-              <p className="mt-3.5 text-[15px] font-semibold text-[#1B5139]">{visit.purpose}</p>
-              <p className="mt-1 text-sm text-[#52675C] leading-relaxed">{visit.notes}</p>
-            </div>
-
-            <div className="pt-3.5 border-t border-[#1B5139]/10 space-y-2.5 text-sm text-[#2E4639]">
-              <p className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#2E8B3D] shrink-0" />
-                {visit.address}
-              </p>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[#52675C]">
-                  <Clock className="h-4 w-4" />
-                  In: {visit.checkInTime} · Out: {visit.checkOutTime}
-                </span>
-                {visit.status !== "Completed" && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      dispatch(completeFieldVisit(visit.id));
-                      toast.success("Visit marked completed");
-                    }}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Mark Completed
-                  </Button>
-                )}
+              <div className="px-5 py-3.5 bg-[#F6FBF7] border-t border-[#1B5139]/10 space-y-2 text-sm text-[#2E4639]">
+                <p className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-[#2E8B3D] shrink-0" />
+                  <span className="truncate">{visit.address}</span>
+                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[#52675C]">
+                    <Clock className="h-4 w-4" />
+                    In: {visit.checkInTime} · Out: {visit.checkOutTime}
+                  </span>
+                  {!isCompleted && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        dispatch(completeFieldVisit(visit.id));
+                        toast.success("Visit marked completed");
+                      }}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Mark Completed
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
-          </Card>
-        ))}
+          );
+        })}
       </div>
 
       <Dialog
@@ -147,17 +168,13 @@ export function FieldVisitsModule({ role = "admin" }) {
       >
         <form onSubmit={handleAdd} className="space-y-4">
           <div>
-            <Label>Employee</Label>
-            <Select
-              value={form.employeeId}
-              onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-            >
-              {scopedEmployees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.name}
-                </option>
-              ))}
-            </Select>
+            <Label>Employee Name</Label>
+            <Input
+              value={form.employeeName}
+              onChange={(e) => setForm({ ...form, employeeName: e.target.value })}
+              placeholder="e.g. Rose Akter"
+              required
+            />
           </div>
           <div>
             <Label>Client / Site Name</Label>

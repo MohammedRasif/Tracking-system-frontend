@@ -44,20 +44,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen splash-pattern flex flex-col items-center justify-center px-4 py-8">
+    <div className="min-h-screen splash-pattern flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-5">
-        <div className="ft-card rounded-md p-7 sm:p-8">
-          <div className="flex flex-col items-center text-center">
-            <div className="h-16 w-16 rounded-md bg-gradient-to-br from-[#E6F3E8] to-[#D4EBD8] flex items-center justify-center shadow-xs">
-              <BrandLogo size={46} cutoutColor="#DEF0E0" />
+        <div className="ft-stat-box rounded-md p-7 sm:p-8">
+          <div className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full bg-[#45B248]/14 blur-2xl" />
+
+          <div className="relative z-10 flex flex-col items-center text-center">
+            <div className="h-16 w-16 rounded-md bg-gradient-to-br from-[#E4F4E7] to-[#CFEAD4] border border-[#1B5139]/15 flex items-center justify-center shadow-sm">
+              <BrandLogo size={46} cutoutColor="#DBF0DF" />
             </div>
-            <h1 className="mt-4 text-2xl font-bold text-[#14221A]">Sign in to FieldTrack</h1>
-            <p className="mt-1 text-sm text-[#52675C]">
+            <h1 className="font-heading mt-4 text-3xl font-bold tracking-tight text-[#14221A]">
+              Sign in to FieldTrack
+            </h1>
+            <p className="mt-1.5 text-sm text-[#52675C]">
               Select a demo account or enter your credentials
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-2.5">
+          <div className="relative z-10 mt-6 grid grid-cols-3 gap-2.5">
             {[
               { role: "employee", label: "Employee", icon: Smartphone },
               { role: "manager", label: "Manager", icon: Users },
@@ -71,20 +75,20 @@ export default function LoginPage() {
                   key={item.role}
                   type="button"
                   onClick={() => handleSelectQuickAccount(acc)}
-                  className={`flex flex-col items-center gap-1.5 rounded-md py-3 px-2 border text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center gap-1.5 rounded-md py-3.5 px-2 border text-sm font-semibold transition-all cursor-pointer ${
                     active
-                      ? "ft-btn-gradient text-white border-transparent"
-                      : "bg-[#F3F8F4] text-[#324A3D] border-[#1B5139]/12 hover:bg-[#E7F3E9]"
+                      ? "ft-btn-gradient text-white border-transparent scale-[1.02]"
+                      : "bg-gradient-to-b from-white to-[#F2F9F4] text-[#2E4639] border-[#1B5139]/15 hover:border-[#2E8B3D]/40"
                   }`}
                 >
-                  <Icon className="h-4.5 w-4.5" />
-                  {item.label}
+                  <Icon className="h-5 w-5" />
+                  <span className="font-heading">{item.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="relative z-10 mt-6 space-y-4">
             <div>
               <Label htmlFor="email">Work Email</Label>
               <div className="relative">
@@ -115,7 +119,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full mt-2">
+            <Button type="submit" size="lg" className="w-full mt-2 font-heading">
               Sign in as {ROLE_META[selectedRole]?.label}
               <ArrowRight className="h-4.5 w-4.5" />
             </Button>

@@ -32,7 +32,6 @@ import { formatDurationHours, formatTime } from "@/lib/utils";
  * - Uses navigator.geolocation.watchPosition while the app is active.
  * - Stops tracking cleanly after Check-out.
  * - Queues coordinates offline and auto-flushes once reconnected.
- * - Offers explicit Demo GPS fallback when desktop/browser lacks GPS permission during testing.
  */
 export function useGeoTracking() {
   const dispatch = useDispatch();
@@ -42,18 +41,12 @@ export function useGeoTracking() {
   const [syncOfflineLocations] = useSyncOfflineLocationsMutation();
 
   const watchIdRef = useRef(null);
-  const simIntervalRef = useRef(null);
-
   const employeeId = user?.role === "employee" ? "emp-101" : user?.id || "emp-101";
 
   const stopWatchers = useCallback(() => {
     if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
-    }
-    if (simIntervalRef.current) {
-      clearInterval(simIntervalRef.current);
-      simIntervalRef.current = null;
     }
   }, []);
 
@@ -65,8 +58,6 @@ export function useGeoTracking() {
           employeeId,
           lat: point.lat,
           lng: point.lng,
-          accuracy: point.accuracy,
-          speedKmh: point.speedKmh,
           status: "on_duty",
         })
       );
@@ -109,64 +100,14 @@ export function useGeoTracking() {
     return () => window.removeEventListener("online", handleOnline);
   }, [dispatch, syncOfflineLocations, tracking.isOnDuty]);
 
-  // Clean up watcher on unmount
   useEffect(() => {
     return () => stopWatchers();
   }, [stopWatchers]);
 
-  const startDemoSimulatedGps = useCallback(() => {
-    stopWatchers();
-    const nowIso = new Date().toISOString();
-    let lat = 23.7925;
-    let lng = 90.4078;
-
-    dispatch(startDutySession({ checkInIso: nowIso }));
-    dispatch(setTrackingStatus("simulated"));
-    dispatch(setPermissionState("granted"));
-
-    const firstPoint = {
-      lat,
-      lng,
-      accuracy: 9,
-      speedKmh: 12,
-      timestamp: nowIso,
-      isSimulated: true,
-    };
-    transmitPoint(firstPoint);
-    dispatch(
-      recordEmployeeCheckIn({
-        employeeId,
-        employeeName: user?.name || "Rose Akter",
-        team: user?.team || "Dhaka North",
-        timeLabel: formatTime(nowIso),
-        locationLabel: "Banani Road 11, Dhaka (Demo GPS)",
-        accuracy: 9,
-      })
-    );
-    toast.success("Checked in with Demo GPS tracking active");
-
-    simIntervalRef.current = setInterval(() => {
-      lat = Number((lat + (Math.random() - 0.48) * 0.0008).toFixed(6));
-      lng = Number((lng + (Math.random() - 0.48) * 0.0008).toFixed(6));
-      transmitPoint({
-        lat,
-        lng,
-        accuracy: Math.floor(6 + Math.random() * 8),
-        speedKmh: Math.floor(5 + Math.random() * 18),
-        timestamp: new Date().toISOString(),
-        isSimulated: true,
-      });
-    }, 5000);
-  }, [dispatch, employeeId, stopWatchers, transmitPoint, user]);
-
   const checkInAndStartTracking = useCallback(() => {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       dispatch(setPermissionState("unsupported"));
-      dispatch(
-        setGpsError(
-          "Geolocation is not supported on this device browser. Use Demo GPS below to test."
-        )
-      );
+      dispatch(setGpsError("Geolocation is not supported on this device browser."));
       toast.error("Browser Geolocation not supported");
       return;
     }
@@ -179,15 +120,12 @@ export function useGeoTracking() {
 
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
-        const { latitude, longitude, accuracy, speed } = position.coords;
-        const speedKmh = speed && speed > 0 ? Math.round(speed * 3.6) : 0;
+        const { latitude, longitude, accuracy } = position.coords;
         const point = {
           lat: Number(latitude.toFixed(6)),
           lng: Number(longitude.toFixed(6)),
           accuracy: Math.round(accuracy || 15),
-          speedKmh,
           timestamp: new Date().toISOString(),
-          isSimulated: false,
         };
 
         dispatch(setPermissionState("granted"));
@@ -213,12 +151,11 @@ export function useGeoTracking() {
         let msg = "Unable to acquire GPS signal.";
         if (err.code === 1) {
           dispatch(setPermissionState("denied"));
-          msg =
-            "Location permission denied. Enable GPS permission in browser settings, or start Demo GPS to test.";
+          msg = "Location permission denied. Please enable GPS access in your browser settings.";
         } else if (err.code === 2) {
-          msg = "GPS position unavailable. Move near an open sky or check device Location Services.";
+          msg = "GPS position unavailable. Move to an open area or turn on Location Services.";
         } else if (err.code === 3) {
-          msg = "GPS request timed out. Tap retry or use Demo GPS mode.";
+          msg = "GPS request timed out. Please tap retry.";
         }
         dispatch(setGpsError(msg));
         if (!checkedInRecorded) {
@@ -268,7 +205,6 @@ export function useGeoTracking() {
     tracking,
     checkInAndStartTracking,
     checkOutAndStopTracking,
-    startDemoSimulatedGps,
     manualSyncOfflineQueue,
   };
 }
