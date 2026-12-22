@@ -23,12 +23,10 @@ import {
   useGetMyLocationHistoryQuery,
 } from "@/store/api/baseApi";
 import { parseRouteHistoryResponse } from "@/lib/routeHistory";
-import { useRoutePlayback } from "@/hooks/useRoutePlayback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
-import { RoutePlaybackBar } from "@/components/maps/RoutePlaybackBar";
 
 function getLocalDateIso(offsetDays = 0) {
   const d = new Date();
@@ -84,22 +82,12 @@ function EmployeeUpdatesInner() {
     [myHistoryRes]
   );
 
-  const playback = useRoutePlayback(myRoutePoints, setActiveStop);
-
   const isToday = routeDate === todayIso;
   const stillOnDuty = routeSummary.isStillOnDuty || (isToday && tracking.isOnDuty);
 
   const handleRouteDateChange = (nextDate) => {
-    playback.resetPlayback();
     setRouteDate(nextDate);
     setActiveStop(0);
-  };
-
-  const handleSelectStop = (idx) => {
-    setActiveStop(idx);
-    if (playback.canPlay) {
-      playback.seekTo(idx);
-    }
   };
 
   const submitVisit = async (e) => {
@@ -377,20 +365,16 @@ function EmployeeUpdatesInner() {
             </div>
           </div>
 
-          {/* Interactive Route Polyline Map + Playback Controls */}
-          <div className="ft-card rounded-md p-2.5 space-y-2.5">
+          {/* Interactive Road-Snapped Route Map */}
+          <div className="ft-card rounded-md p-2.5">
             <LiveMapCanvas
               employees={[]}
               routePoints={myRoutePoints}
               activeStopIndex={activeStop}
               isStillOnDuty={stillOnDuty}
-              playbackPosition={playback.playbackPosition}
-              traveledPositions={playback.traveledPositions}
-              isPlayingRoute={playback.isPlaying}
-              heightClass="h-[250px]"
+              heightClass="h-[265px]"
               compact
             />
-            <RoutePlaybackBar routePoints={myRoutePoints} playback={playback} compact />
           </div>
 
           {/* Clickable Chronological Visited Street Address Timeline */}
@@ -418,7 +402,7 @@ function EmployeeUpdatesInner() {
                     <button
                       key={`${pt.id}-${idx}`}
                       type="button"
-                      onClick={() => handleSelectStop(idx)}
+                      onClick={() => setActiveStop(idx)}
                       className={`w-full text-left px-3 py-2.5 rounded-md text-sm flex items-start gap-2.5 transition-all cursor-pointer ${
                         active
                           ? "ft-btn-gradient text-white shadow-xs"

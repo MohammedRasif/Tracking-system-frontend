@@ -35,7 +35,10 @@ const authSlice = createSlice({
             const parsed = JSON.parse(raw);
             const resolvedToken = parsed?.token || getSyncStoredAccessToken();
             if (parsed && parsed.user && parsed.user.role && resolvedToken) {
-              state.user = parsed.user;
+              state.user = {
+                ...parsed.user,
+                role: String(parsed.user.role).trim().toLowerCase(),
+              };
               state.token = resolvedToken;
               state.refreshToken = parsed.refreshToken || getSyncStoredRefreshToken();
               state.isAuthenticated = true;
@@ -62,7 +65,7 @@ const authSlice = createSlice({
     hydrateFromNativePreferences(state, action) {
       const { user, token, refreshToken } = action.payload || {};
       if (user && user.role && token) {
-        state.user = user;
+        state.user = { ...user, role: String(user.role).trim().toLowerCase() };
         state.token = token;
         if (refreshToken) state.refreshToken = refreshToken;
         state.isAuthenticated = true;
@@ -71,7 +74,9 @@ const authSlice = createSlice({
     },
     loginSuccess(state, action) {
       const { user, token, refreshToken } = action.payload;
-      state.user = user;
+      state.user = user
+        ? { ...user, role: String(user.role || "").trim().toLowerCase() }
+        : null;
       state.token = token;
       state.refreshToken = refreshToken || state.refreshToken || null;
       state.isAuthenticated = true;

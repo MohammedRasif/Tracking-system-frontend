@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -10,22 +11,27 @@ export function Dialog({ open, onClose, title, description, children, className 
     const onKey = (e) => {
       if (e.key === "Escape") onClose?.();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-3 sm:p-4"
+      className="fixed inset-0 z-[100] flex min-h-dvh w-full items-center justify-center bg-black/50 backdrop-blur-xs p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
       <div
         className={cn(
-          "w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-md bg-gradient-to-b from-white to-[#F6FBF7] p-6 shadow-2xl border border-[#1B5139]/15",
+          "mx-auto w-full max-w-md sm:max-w-lg max-h-[85dvh] overflow-y-auto rounded-md bg-gradient-to-b from-white to-[#F6FBF7] p-6 shadow-2xl border border-[#1B5139]/15",
           className
         )}
       >
@@ -44,6 +50,7 @@ export function Dialog({ open, onClose, title, description, children, className 
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

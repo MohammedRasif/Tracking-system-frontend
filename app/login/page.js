@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
   Lock,
@@ -25,6 +25,7 @@ import { InstallPwaBanner } from "@/components/pwa/InstallPwaBanner";
 export default function LoginPage() {
   const router = useRouter();
   const dispatch = useDispatch();
+  const { hydrated, isAuthenticated, user: currentUser } = useSelector((state) => state.auth);
   const [loginApi, { isLoading }] = useLoginMutation();
 
   const [email, setEmail] = useState("");
@@ -33,22 +34,38 @@ export default function LoginPage() {
 
   const apiConfigured = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
 
+  useEffect(() => {
+    if (!hydrated || !isAuthenticated) return;
+    const role = String(currentUser?.role || "").trim().toLowerCase();
+    if (ROLE_META[role]?.homeRoute) {
+      router.replace(ROLE_META[role].homeRoute);
+    }
+  }, [hydrated, isAuthenticated, currentUser, router]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await loginApi({ email: email.trim(), password }).unwrap();
-      const user = res.user || res.data?.user;
+      const res = await loginApi({ email: email.trim().toLowerCase(), password }).unwrap();
+      const rawUser = res.user || res.data?.user;
       const token = res.accessToken || res.token || res.data?.accessToken;
       const refreshToken = res.refreshToken || res.data?.refreshToken || null;
 
-      if (!user || !token) {
+      if (!rawUser || !token) {
         toast.error("Invalid authentication response from server.");
         return;
       }
 
+      const normalizedRole = String(rawUser.role || "").trim().toLowerCase();
+      const roleConfig = ROLE_META[normalizedRole];
+      if (!roleConfig) {
+        toast.error("Your account role is not authorized for this app.");
+        return;
+      }
+
+      const user = { ...rawUser, role: normalizedRole };
       dispatch(loginSuccess({ user, token, refreshToken }));
       toast.success(`Welcome back, ${user.name}`);
-      router.push(ROLE_META[user.role]?.homeRoute || "/employee");
+      router.replace(roleConfig.homeRoute);
     } catch (err) {
       toast.error(err?.data?.message || "Invalid email or password");
     }

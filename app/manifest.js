@@ -3,8 +3,8 @@ export default function manifest() {
     name: "FieldTrack — Employee Tracking & Attendance",
     short_name: "FieldTrack",
     description:
-      "Employee GPS tracking, effortless attendance, field visits, and daily work reports.",
-    start_url: "/employee",
+      "Employee GPS tracking, effortless attendance, and field visits.",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",

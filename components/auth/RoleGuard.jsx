@@ -27,8 +27,10 @@ export function RoleGuard({ allowedRoles = [], children }) {
     );
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    const userHome = ROLE_META[user.role]?.homeRoute || "/login";
+  const normalizedRole = String(user.role || "").trim().toLowerCase();
+
+  if (allowedRoles.length > 0 && !allowedRoles.includes(normalizedRole)) {
+    const userHome = ROLE_META[normalizedRole]?.homeRoute || "/login";
 
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F7F4] p-6">
@@ -39,7 +41,7 @@ export function RoleGuard({ allowedRoles = [], children }) {
           <h2 className="mt-4 text-lg font-semibold text-[#16231C]">Access Restricted</h2>
           <p className="mt-2 text-sm text-[#5E7066]">
             You are signed in as{" "}
-            <strong className="text-[#16231C]">{ROLE_META[user.role]?.label}</strong>. This page
+            <strong className="text-[#16231C]">{ROLE_META[normalizedRole]?.label}</strong>. This page
             requires{" "}
             <strong className="text-[#1B5139]">
               {allowedRoles.map((r) => ROLE_META[r]?.label).join(" or ")}
@@ -49,7 +51,7 @@ export function RoleGuard({ allowedRoles = [], children }) {
 
           <div className="mt-5 flex flex-col gap-2">
             <Button onClick={() => router.push(userHome)} className="w-full">
-              Go to My {ROLE_META[user.role]?.label} Dashboard
+              Go to My {ROLE_META[normalizedRole]?.label} Dashboard
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button variant="outline" onClick={() => router.push("/login")} className="w-full">
