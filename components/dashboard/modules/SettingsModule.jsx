@@ -221,8 +221,8 @@ export function SettingsModule() {
                 icon: Radio,
               },
               {
-                name: "Leaflet Street & Satellite Map",
-                env: "100% Free — CartoDB / OpenStreetMap / Esri",
+                name: "Leaflet OSM & Satellite Map",
+                env: "100% Free — OpenStreetMap / Esri Satellite",
                 connected: true,
                 icon: MapPin,
               },

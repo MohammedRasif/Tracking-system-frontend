@@ -23,18 +23,32 @@ import {
   useGetMyLocationHistoryQuery,
 } from "@/store/api/baseApi";
 import { parseRouteHistoryResponse } from "@/lib/routeHistory";
+import { useRoutePlayback } from "@/hooks/useRoutePlayback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
+import { RoutePlaybackBar } from "@/components/maps/RoutePlaybackBar";
+
+function getLocalDateIso(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 function EmployeeUpdatesInner() {
   const searchParams = useSearchParams();
   const paramTab = searchParams.get("tab");
   const initialTab =
     paramTab === "attendance" ? "attendance" : paramTab === "route" ? "route" : "visits";
+  const todayIso = useMemo(() => getLocalDateIso(0), []);
+  const yesterdayIso = useMemo(() => getLocalDateIso(-1), []);
+
   const [tab, setTab] = useState(initialTab);
-  const [routeDate, setRouteDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [routeDate, setRouteDate] = useState(todayIso);
   const [activeStop, setActiveStop] = useState(0);
 
   const user = useSelector((state) => state.auth.user);
@@ -70,8 +84,23 @@ function EmployeeUpdatesInner() {
     [myHistoryRes]
   );
 
-  const isToday = routeDate === new Date().toISOString().split("T")[0];
+  const playback = useRoutePlayback(myRoutePoints, setActiveStop);
+
+  const isToday = routeDate === todayIso;
   const stillOnDuty = routeSummary.isStillOnDuty || (isToday && tracking.isOnDuty);
+
+  const handleRouteDateChange = (nextDate) => {
+    playback.resetPlayback();
+    setRouteDate(nextDate);
+    setActiveStop(0);
+  };
+
+  const handleSelectStop = (idx) => {
+    setActiveStop(idx);
+    if (playback.canPlay) {
+      playback.seekTo(idx);
+    }
+  };
 
   const submitVisit = async (e) => {
     e.preventDefault();
@@ -113,7 +142,7 @@ function EmployeeUpdatesInner() {
           Visits &amp; History
         </h1>
         <p className="text-[15px] font-semibold text-[#4B6356] mt-0.5">
-          Log client visits, view your GPS route history, or review attendance.
+          Log client visits, replay your GPS route history, or review attendance.
         </p>
       </div>
 
@@ -269,20 +298,40 @@ function EmployeeUpdatesInner() {
       {tab === "route" && (
         <div className="space-y-4 animate-enter-3">
           <div className="ft-stat-box rounded-md p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-heading text-base font-extrabold text-[#14221A]">
-                Daily Route History
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-md bg-white border border-[#1B5139]/15 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleRouteDateChange(todayIso)}
+                  className={`px-2.5 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                    routeDate === todayIso
+                      ? "bg-[#1B5139] text-white"
+                      : "text-[#3C5648] hover:bg-[#EAF5EC]"
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRouteDateChange(yesterdayIso)}
+                  className={`px-2.5 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                    routeDate === yesterdayIso
+                      ? "bg-[#1B5139] text-white"
+                      : "text-[#3C5648] hover:bg-[#EAF5EC]"
+                  }`}
+                >
+                  Yesterday
+                </button>
+              </div>
+
               <div className="relative flex items-center">
                 <Calendar className="h-4 w-4 text-[#1B5139] absolute left-2.5 pointer-events-none" />
                 <Input
                   type="date"
                   value={routeDate}
-                  onChange={(e) => {
-                    setRouteDate(e.target.value);
-                    setActiveStop(0);
-                  }}
-                  className="h-9 pl-8 pr-2.5 text-xs font-bold w-38"
+                  max={todayIso}
+                  onChange={(e) => handleRouteDateChange(e.target.value)}
+                  className="h-9 pl-8 pr-2.5 text-xs font-bold w-36"
                   aria-label="Select route history date"
                 />
               </div>
@@ -328,16 +377,20 @@ function EmployeeUpdatesInner() {
             </div>
           </div>
 
-          {/* Interactive Route Polyline Map */}
-          <div className="ft-card rounded-md p-2.5">
+          {/* Interactive Route Polyline Map + Playback Controls */}
+          <div className="ft-card rounded-md p-2.5 space-y-2.5">
             <LiveMapCanvas
               employees={[]}
               routePoints={myRoutePoints}
               activeStopIndex={activeStop}
               isStillOnDuty={stillOnDuty}
-              heightClass="h-[245px]"
+              playbackPosition={playback.playbackPosition}
+              traveledPositions={playback.traveledPositions}
+              isPlayingRoute={playback.isPlaying}
+              heightClass="h-[250px]"
               compact
             />
+            <RoutePlaybackBar routePoints={myRoutePoints} playback={playback} compact />
           </div>
 
           {/* Clickable Chronological Visited Street Address Timeline */}
@@ -365,7 +418,7 @@ function EmployeeUpdatesInner() {
                     <button
                       key={`${pt.id}-${idx}`}
                       type="button"
-                      onClick={() => setActiveStop(idx)}
+                      onClick={() => handleSelectStop(idx)}
                       className={`w-full text-left px-3 py-2.5 rounded-md text-sm flex items-start gap-2.5 transition-all cursor-pointer ${
                         active
                           ? "ft-btn-gradient text-white shadow-xs"

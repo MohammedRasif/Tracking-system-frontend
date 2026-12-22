@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * Strictly client-side Leaflet Map Wrapper (ssr: false)
  * Prevents Next.js SSR "window is not defined" errors and uses 100% free map tiles
- * (CartoDB Voyager Street, OpenStreetMap, and Esri World Imagery Satellite).
+ * (OpenStreetMap and Esri World Imagery Satellite).
  */
 const LeafletMapCore = dynamic(() => import("./LeafletMapCore"), {
   ssr: false,
