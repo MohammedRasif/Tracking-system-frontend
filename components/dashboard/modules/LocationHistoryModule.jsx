@@ -10,13 +10,11 @@ import {
   useGetLocationHistoryQuery,
 } from "@/store/api/baseApi";
 import { parseRouteHistoryResponse } from "@/lib/routeHistory";
-import { useRoutePlayback } from "@/hooks/useRoutePlayback";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { LiveMapCanvas } from "@/components/maps/LiveMapCanvas";
-import { RoutePlaybackBar } from "@/components/maps/RoutePlaybackBar";
 
 function getLocalDateIso(offsetDays = 0) {
   const d = new Date();
@@ -108,30 +106,19 @@ export function LocationHistoryModule() {
     [historyResponse]
   );
 
-  const playback = useRoutePlayback(routePoints, setActiveStop);
-
   const selectedEmp = allSelectableEmployees.find((e) => e.id === activeId);
   const isTodaySelected = selectedDate === todayIso;
   const stillOnDuty =
     summary.isStillOnDuty || (isTodaySelected && selectedEmp?.status === "on_duty");
 
   const handleDateChange = (nextDate) => {
-    playback.resetPlayback();
     setSelectedDate(nextDate);
     setActiveStop(0);
   };
 
   const handleSelectEmployee = (empId) => {
-    playback.resetPlayback();
     setSelectedEmpId(empId);
     setActiveStop(0);
-  };
-
-  const handleSelectStop = (idx) => {
-    setActiveStop(idx);
-    if (playback.canPlay) {
-      playback.seekTo(idx);
-    }
   };
 
   return (
@@ -141,7 +128,7 @@ export function LocationHistoryModule() {
           Location History
         </h1>
         <p className="text-[15px] text-[#52675C] mt-1">
-          View Today, Yesterday, or any date&apos;s drawn GPS route line and replay movement step-by-step.
+          View Today, Yesterday, or any date&apos;s road-snapped route from Check-In to Check-Out.
         </p>
       </div>
 
@@ -154,7 +141,7 @@ export function LocationHistoryModule() {
                 {selectedEmp ? `${selectedEmp.name}'s Route` : "Route Map"}
               </h2>
               <p className="text-xs text-[#52675C]">
-                Start (Check-In) → Waypoints →{" "}
+                Start (Check-In) → Road Route →{" "}
                 {stillOnDuty ? "Current (Still On Duty)" : "End (Check-Out)"}
               </p>
             </div>
@@ -247,19 +234,14 @@ export function LocationHistoryModule() {
             </div>
           </div>
 
-          <div className="p-4 space-y-3">
+          <div className="p-4">
             <LiveMapCanvas
               employees={[]}
               routePoints={routePoints}
               activeStopIndex={activeStop}
               isStillOnDuty={stillOnDuty}
-              playbackPosition={playback.playbackPosition}
-              traveledPositions={playback.traveledPositions}
-              isPlayingRoute={playback.isPlaying}
-              heightClass="h-[490px]"
+              heightClass="h-[530px]"
             />
-
-            <RoutePlaybackBar routePoints={routePoints} playback={playback} />
           </div>
         </Card>
 
@@ -282,7 +264,7 @@ export function LocationHistoryModule() {
             </div>
           </div>
 
-          <div className="p-3.5 space-y-2.5 max-h-[600px] overflow-y-auto">
+          <div className="p-3.5 space-y-2.5 max-h-[590px] overflow-y-auto">
             {availableEmployees.map((emp) => {
               const isSelected = emp.id === activeId;
               const empPoints = isSelected ? routePoints : [];
@@ -332,7 +314,7 @@ export function LocationHistoryModule() {
                             <button
                               key={`${pt.id}-${idx}`}
                               type="button"
-                              onClick={() => handleSelectStop(idx)}
+                              onClick={() => setActiveStop(idx)}
                               className={`w-full text-left px-3 py-2.5 rounded-md text-sm flex items-start gap-2.5 transition-all cursor-pointer ${
                                 activeStop === idx
                                   ? "ft-btn-gradient text-white shadow-xs"

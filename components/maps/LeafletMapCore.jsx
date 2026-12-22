@@ -13,6 +13,7 @@ import {
   useMap,
 } from "react-leaflet";
 import { Layers, LocateFixed, Radio } from "lucide-react";
+import { snapRouteToRoads } from "@/services/roadRouting";
 import { cn, formatRelativeTime, getInitials } from "@/lib/utils";
 
 const TILE_LAYERS = {
@@ -62,18 +63,31 @@ function createEmployeeMarkerIcon(emp, isSelected) {
 function createRouteStopIcon(index, total, isActive, isStillOnDuty = false) {
   const isStart = index === 0;
   const isEnd = index === total - 1 && total > 1;
-  const label = isStart ? "START" : isEnd ? (isStillOnDuty ? "LIVE" : "END") : `${index + 1}`;
+
+  // Keep intermediate stops sleek so the real road route stays crisp and uncluttered,
+  // while START, END/LIVE, and the currently selected stop pop out clearly.
+  if (!isStart && !isEnd && !isActive) {
+    return L.divIcon({
+      className: "ft-div-icon",
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+      popupAnchor: [0, -10],
+      html: `
+        <div style="width:14px;height:14px;border-radius:9999px;background:#1B5139;border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.32);"></div>
+      `,
+    });
+  }
+
+  const label = isStart ? "START" : isEnd ? (isStillOnDuty ? "LIVE" : "END") : `#${index + 1}`;
   const bg = isStart
     ? "linear-gradient(135deg,#1E7A38,#45B248)"
     : isEnd
     ? isStillOnDuty
       ? "linear-gradient(135deg,#174731,#2E8B3D)"
       : "linear-gradient(135deg,#B45309,#F59E0B)"
-    : isActive
-    ? "#2E8B3D"
-    : "#1B5139";
+    : "linear-gradient(135deg,#1B5139,#2E8B3D)";
 
-  const pillWidth = isStart || isEnd ? 52 : 28;
+  const pillWidth = isStart || isEnd ? 54 : 32;
   const pillHeight = 28;
 
   return L.divIcon({
@@ -86,8 +100,8 @@ function createRouteStopIcon(index, total, isActive, isStillOnDuty = false) {
         ${isEnd && isStillOnDuty ? '<span class="ft-pin-pulse"></span>' : ""}
         <div style="position:relative;z-index:2;width:${pillWidth}px;height:${pillHeight}px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:10px;letter-spacing:0.04em;display:flex;align-items:center;justify-content:center;border:2px solid #ffffff;box-shadow:${
       isActive
-        ? "0 0 0 4px rgba(46,139,61,0.35), 0 6px 14px rgba(0,0,0,0.28)"
-        : "0 4px 10px rgba(0,0,0,0.25)"
+        ? "0 0 0 4px rgba(46,139,61,0.38), 0 6px 14px rgba(0,0,0,0.3)"
+        : "0 4px 10px rgba(0,0,0,0.28)"
     };">
           ${label}
         </div>
@@ -96,19 +110,17 @@ function createRouteStopIcon(index, total, isActive, isStillOnDuty = false) {
   });
 }
 
-function createRouteRunnerIcon(bearing = 0) {
+function createRoadDirectionArrowIcon(bearing = 0) {
   const angle = Number.isFinite(bearing) ? Math.round(bearing) : 0;
   return L.divIcon({
     className: "ft-div-icon",
-    iconSize: [38, 38],
-    iconAnchor: [19, 19],
-    popupAnchor: [0, -20],
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
     html: `
-      <div style="position:relative;width:38px;height:38px;display:flex;align-items:center;justify-content:center;">
-        <span class="ft-pin-pulse"></span>
-        <div style="position:relative;z-index:3;width:32px;height:32px;border-radius:9999px;background:linear-gradient(135deg,#15803D,#22C55E);border:3px solid #ffffff;box-shadow:0 6px 18px rgba(21,128,61,0.45);display:flex;align-items:center;justify-content:center;transform:rotate(${angle}deg);">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
-            <path d="M12 2L19 21L12 17L5 21L12 2Z" />
+      <div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;transform:rotate(${angle}deg);pointer-events:none;">
+        <div style="width:18px;height:18px;border-radius:9999px;background:#14532D;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+            <path d="M12 3L20 19L12 15L4 19L12 3Z" />
           </svg>
         </div>
       </div>
@@ -153,9 +165,8 @@ function MapViewportController({
   employees,
   selectedId,
   routePoints,
+  roadCoords,
   activeStopIndex,
-  playbackPosition,
-  isPlayingRoute,
   visitMarkers,
   userLocation,
   fitTrigger,
@@ -165,11 +176,16 @@ function MapViewportController({
   const lastRouteKeyRef = useRef("");
   const lastSelectedRef = useRef(null);
   const lastStopRef = useRef(null);
-  const lastPanMsRef = useRef(0);
 
   const allCoords = useMemo(() => {
     const pts = [];
-    if (routePoints?.length) {
+    if (roadCoords?.length) {
+      roadCoords.forEach((pair) => {
+        if (Array.isArray(pair) && typeof pair[0] === "number" && typeof pair[1] === "number") {
+          pts.push(pair);
+        }
+      });
+    } else if (routePoints?.length) {
       routePoints.forEach((p) => {
         if (typeof p.lat === "number" && typeof p.lng === "number") pts.push([p.lat, p.lng]);
       });
@@ -189,7 +205,7 @@ function MapViewportController({
       });
     }
     return pts;
-  }, [employees, routePoints, visitMarkers, userLocation]);
+  }, [employees, routePoints, roadCoords, visitMarkers, userLocation]);
 
   const routeSignature = useMemo(() => {
     if (!routePoints?.length) return "";
@@ -209,7 +225,7 @@ function MapViewportController({
         map.setView(allCoords[0], 15, { animate: true });
       } else {
         const bounds = L.latLngBounds(allCoords);
-        map.fitBounds(bounds, { padding: [46, 46], maxZoom: 15, animate: true });
+        map.fitBounds(bounds, { padding: [46, 46], maxZoom: 16, animate: true });
       }
     }
   }, [allCoords, routeSignature, fitTrigger, map]);
@@ -224,10 +240,9 @@ function MapViewportController({
     }
   }, [selectedId, employees, map]);
 
-  // Smooth flyTo when user clicks a route stop (paused mode)
+  // Smooth flyTo when user clicks a route stop in the timeline
   useEffect(() => {
     if (
-      isPlayingRoute ||
       activeStopIndex === null ||
       activeStopIndex === undefined ||
       activeStopIndex === lastStopRef.current
@@ -237,25 +252,18 @@ function MapViewportController({
     lastStopRef.current = activeStopIndex;
     const pt = routePoints?.[activeStopIndex];
     if (pt && typeof pt.lat === "number" && typeof pt.lng === "number") {
-      map.flyTo([pt.lat, pt.lng], 15, { duration: 0.9 });
+      map.flyTo([pt.lat, pt.lng], 16, { duration: 0.85 });
     }
-  }, [activeStopIndex, isPlayingRoute, routePoints, map]);
-
-  // Smoothly follow animated runner marker during route playback
-  useEffect(() => {
-    if (!isPlayingRoute || !playbackPosition) return;
-    const nowMs = Date.now();
-    if (nowMs - lastPanMsRef.current < 450) return;
-    lastPanMsRef.current = nowMs;
-    const target = L.latLng(playbackPosition.lat, playbackPosition.lng);
-    if (!map.getBounds().pad(-0.18).contains(target)) {
-      map.panTo(target, { animate: true, duration: 0.4 });
-    }
-  }, [isPlayingRoute, playbackPosition, map]);
+  }, [activeStopIndex, routePoints, map]);
 
   // Smooth pan when employee's own live GPS updates on mobile check-in map
   useEffect(() => {
-    if (userLocation && typeof userLocation.lat === "number" && !employees?.length && !routePoints?.length) {
+    if (
+      userLocation &&
+      typeof userLocation.lat === "number" &&
+      !employees?.length &&
+      !routePoints?.length
+    ) {
       map.flyTo([userLocation.lat, userLocation.lng], 16, { duration: 0.8 });
     }
   }, [userLocation, employees?.length, routePoints?.length, map]);
@@ -270,9 +278,6 @@ export default function LeafletMapCore({
   routePoints = [],
   activeStopIndex = null,
   isStillOnDuty = false,
-  playbackPosition = null,
-  traveledPositions = [],
-  isPlayingRoute = false,
   visitMarkers = [],
   userLocation = null,
   userTrail = [],
@@ -281,6 +286,33 @@ export default function LeafletMapCore({
 }) {
   const [tileMode, setTileMode] = useState("osm"); // osm | satellite
   const [fitTrigger, setFitTrigger] = useState(0);
+  const [snappedResult, setSnappedResult] = useState({
+    key: "",
+    roadCoords: [],
+    arrows: [],
+    snapped: false,
+  });
+
+  const routeKey = useMemo(() => {
+    if (!routePoints?.length) return "";
+    return routePoints
+      .map((p) => `${Number(p.lat).toFixed(5)},${Number(p.lng).toFixed(5)}`)
+      .join("|");
+  }, [routePoints]);
+
+  // Snap Location History waypoints onto real OSM roads via free OSRM routing
+  useEffect(() => {
+    if (!routeKey || routePoints.length < 2) return;
+    const controller = new AbortController();
+
+    snapRouteToRoads(routePoints, controller.signal).then((res) => {
+      if (res && !controller.signal.aborted) {
+        setSnappedResult({ key: routeKey, ...res });
+      }
+    });
+
+    return () => controller.abort();
+  }, [routeKey, routePoints]);
 
   const initialCenter = useMemo(() => {
     if (userLocation && typeof userLocation.lat === "number") {
@@ -299,7 +331,18 @@ export default function LeafletMapCore({
 
   const activeTile = TILE_LAYERS[tileMode] || TILE_LAYERS.osm;
 
+  const hasSnappedForCurrent =
+    Boolean(routeKey) &&
+    snappedResult.key === routeKey &&
+    snappedResult.roadCoords.length > 1;
+
+  const isSnappingRoads =
+    Boolean(routeKey) && routePoints.length > 1 && snappedResult.key !== routeKey;
+
   const polylinePositions = useMemo(() => {
+    if (hasSnappedForCurrent) {
+      return snappedResult.roadCoords;
+    }
     if (routePoints?.length > 1) {
       return routePoints.map((p) => [p.lat, p.lng]);
     }
@@ -307,12 +350,9 @@ export default function LeafletMapCore({
       return userTrail.map((p) => [p.lat, p.lng]);
     }
     return [];
-  }, [routePoints, userTrail]);
+  }, [hasSnappedForCurrent, snappedResult.roadCoords, routePoints, userTrail]);
 
-  const runnerIcon = useMemo(
-    () => (playbackPosition ? createRouteRunnerIcon(playbackPosition.bearing) : null),
-    [playbackPosition]
-  );
+  const roadArrows = hasSnappedForCurrent ? snappedResult.arrows : [];
 
   return (
     <div
@@ -339,23 +379,22 @@ export default function LeafletMapCore({
           employees={employees}
           selectedId={selectedId}
           routePoints={routePoints}
+          roadCoords={hasSnappedForCurrent ? snappedResult.roadCoords : null}
           activeStopIndex={activeStopIndex}
-          playbackPosition={playbackPosition}
-          isPlayingRoute={isPlayingRoute}
           visitMarkers={visitMarkers}
           userLocation={userLocation}
           fitTrigger={fitTrigger}
         />
 
-        {/* Full Route History or Active Duty Trail Polyline */}
+        {/* Road-Snapped Navigation Route Polyline */}
         {polylinePositions.length > 1 && (
           <>
             <Polyline
               positions={polylinePositions}
               pathOptions={{
-                color: tileMode === "satellite" ? "#FFFFFF" : "#2E8B3D",
+                color: tileMode === "satellite" ? "#FFFFFF" : "#123C28",
                 weight: 9,
-                opacity: tileMode === "satellite" ? 0.35 : 0.22,
+                opacity: tileMode === "satellite" ? 0.85 : 0.9,
                 lineCap: "round",
                 lineJoin: "round",
               }}
@@ -363,10 +402,9 @@ export default function LeafletMapCore({
             <Polyline
               positions={polylinePositions}
               pathOptions={{
-                color: tileMode === "satellite" ? "#86EFAC" : "#1B5139",
+                color: tileMode === "satellite" ? "#22C55E" : "#34D399",
                 weight: 4.5,
-                opacity: traveledPositions.length > 1 ? 0.48 : 0.94,
-                dashArray: traveledPositions.length > 1 ? "7 7" : undefined,
+                opacity: 1,
                 lineCap: "round",
                 lineJoin: "round",
               }}
@@ -374,38 +412,25 @@ export default function LeafletMapCore({
           </>
         )}
 
-        {/* Animated Traveled Path Highlight during Route Playback */}
-        {traveledPositions.length > 1 && (
-          <>
-            <Polyline
-              positions={traveledPositions}
-              pathOptions={{
-                color: "#FFFFFF",
-                weight: 9,
-                opacity: 0.65,
-                lineCap: "round",
-                lineJoin: "round",
-              }}
-            />
-            <Polyline
-              positions={traveledPositions}
-              pathOptions={{
-                color: "#16A34A",
-                weight: 5,
-                opacity: 0.98,
-                lineCap: "round",
-                lineJoin: "round",
-              }}
-            />
-          </>
-        )}
+        {/* Directional Road Flow Arrows along the snapped street route */}
+        {roadArrows.map((arrow, idx) => (
+          <Marker
+            key={`arrow-${idx}-${arrow.lat.toFixed(5)}`}
+            position={[arrow.lat, arrow.lng]}
+            icon={createRoadDirectionArrowIcon(arrow.bearing)}
+            interactive={false}
+          />
+        ))}
 
-        {/* Daily Route History Markers (Start / Stop / End or Current) */}
+        {/* Daily Route History Markers (START / Stops / END or LIVE) */}
         {routePoints.map((pt, idx) => (
           <Marker
             key={`${pt.id || pt.time}-${idx}`}
             position={[pt.lat, pt.lng]}
             icon={createRouteStopIcon(idx, routePoints.length, activeStopIndex === idx, isStillOnDuty)}
+            zIndexOffset={
+              idx === 0 || idx === routePoints.length - 1 || activeStopIndex === idx ? 500 : 100
+            }
           >
             <Popup>
               <div className="space-y-1.5 text-sm">
@@ -434,28 +459,6 @@ export default function LeafletMapCore({
             </Popup>
           </Marker>
         ))}
-
-        {/* Animated Moving Route Playback Runner Marker */}
-        {playbackPosition && runnerIcon && (
-          <Marker
-            position={[playbackPosition.lat, playbackPosition.lng]}
-            icon={runnerIcon}
-            zIndexOffset={1000}
-          >
-            <Popup>
-              <div className="space-y-1 text-xs">
-                <p className="font-heading text-sm font-bold text-[#15803D]">
-                  Route Replay · {playbackPosition.time}
-                </p>
-                <p className="font-semibold text-[#14221A]">{playbackPosition.label}</p>
-                <p className="text-[11px] text-[#52675C]">
-                  {Number(playbackPosition.lat).toFixed(5)},{" "}
-                  {Number(playbackPosition.lng).toFixed(5)}
-                </p>
-              </div>
-            </Popup>
-          </Marker>
-        )}
 
         {/* Live Employee Markers with Rich Popups */}
         {employees.map((emp) => {
@@ -603,12 +606,16 @@ export default function LeafletMapCore({
         )}
       </MapContainer>
 
-      {/* Top-Left Live Indicator Badge */}
+      {/* Top-Left Status Badge */}
       {!compact && (
         <div className="pointer-events-none absolute top-3 left-14 z-[400]">
           <div className="inline-flex items-center gap-1.5 rounded-md bg-white/95 backdrop-blur-xs border border-[#1B5139]/18 px-2.5 py-1.5 text-xs font-bold text-[#14221A] shadow-sm">
             <Radio className="h-3.5 w-3.5 text-[#2E8B3D] animate-pulse" />
-            {isPlayingRoute ? "Replaying Route" : "Live Map"}
+            {isSnappingRoads
+              ? "Mapping Road Route..."
+              : routePoints.length > 1
+              ? "Road Route"
+              : "Live Map"}
           </div>
         </div>
       )}
