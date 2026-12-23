@@ -18,7 +18,8 @@ export function LiveTrackingModule() {
   const { socketConnected } = useSelector((state) => state.tracking);
 
   const { data: liveResponse, isFetching, refetch } = useGetLiveLocationsQuery(undefined, {
-    pollingInterval: socketConnected ? 0 : 10000,
+    pollingInterval: socketConnected ? 0 : 4000,
+    skipPollingIfUnfocused: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });
@@ -68,7 +69,7 @@ export function LiveTrackingModule() {
         <div className="flex items-center gap-2.5">
           <Badge variant={socketConnected ? "success" : "info"} className="px-3 py-1.5">
             <Radio className="h-4 w-4 animate-pulse" />
-            {socketConnected ? "Socket.IO Live" : "Auto-Sync (10s)"}
+            {socketConnected ? "Socket.IO Live" : "Auto-Sync (4s)"}
           </Badge>
           <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />

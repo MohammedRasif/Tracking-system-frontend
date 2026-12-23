@@ -28,8 +28,19 @@ function getLocalDateIso(offsetDays = 0) {
 export function LocationHistoryModule() {
   const dispatch = useDispatch();
   const { employees } = useSelector((state) => state.appData);
-  const { data: liveResponse } = useGetLiveLocationsQuery();
-  const { data: attendanceResponse } = useGetAttendanceQuery();
+  const { socketConnected } = useSelector((state) => state.tracking);
+  const { data: liveResponse } = useGetLiveLocationsQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 8000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+  const { data: attendanceResponse } = useGetAttendanceQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 8000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
 
   useEffect(() => {
     const incoming =
@@ -98,7 +109,13 @@ export function LocationHistoryModule() {
 
   const { data: historyResponse, isFetching: loadingHistory } = useGetLocationHistoryQuery(
     { employeeId: activeId, date: selectedDate },
-    { skip: !activeId }
+    {
+      skip: !activeId,
+      pollingInterval: selectedDate === todayIso && !socketConnected ? 8000 : 0,
+      skipPollingIfUnfocused: true,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    }
   );
 
   const { points: routePoints, summary } = useMemo(

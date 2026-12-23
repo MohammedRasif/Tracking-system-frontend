@@ -31,11 +31,14 @@ export function OverviewModule({ role = "admin" }) {
   const [selectedMapEmp, setSelectedMapEmp] = useState(null);
 
   const { data: overviewRes, isLoading: loadingOverview } = useGetDashboardOverviewQuery(undefined, {
-    pollingInterval: 30000,
+    pollingInterval: socketConnected ? 0 : 4000,
+    skipPollingIfUnfocused: true,
     refetchOnFocus: true,
+    refetchOnReconnect: true,
   });
   const { data: liveResponse } = useGetLiveLocationsQuery(undefined, {
-    pollingInterval: socketConnected ? 0 : 15000,
+    pollingInterval: socketConnected ? 0 : 4000,
+    skipPollingIfUnfocused: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });

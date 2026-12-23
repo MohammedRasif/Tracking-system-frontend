@@ -160,18 +160,28 @@ export function useActiveSessionBootstrap() {
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const token = useSelector((state) => state.auth.token);
   const isOnDuty = useSelector((state) => state.tracking.isOnDuty);
+  const trackingStatus = useSelector((state) => state.tracking.trackingStatus);
 
   const [triggerActiveSession] = useLazyGetActiveSessionQuery();
   const { launchWatcher, flushQueueNow } = useTrackerLifecycleActions();
   const syncingRef = useRef(false);
+  const isOnDutyRef = useRef(isOnDuty);
+  const trackingStatusRef = useRef(trackingStatus);
+
+  useEffect(() => {
+    isOnDutyRef.current = isOnDuty;
+    trackingStatusRef.current = trackingStatus;
+  }, [isOnDuty, trackingStatus]);
 
   const syncActiveSession = useCallback(async () => {
     if (!isAuthenticated || !token || user?.role !== "employee") return;
-    if (syncingRef.current) return;
+    // Do not interrupt an in-flight Check-In GPS acquisition / API request
+    if (syncingRef.current || trackingStatusRef.current === "requesting") return;
     syncingRef.current = true;
 
     try {
-      const res = await triggerActiveSession().unwrap();
+      // preferCacheValue: false ensures fresh server status every time
+      const res = await triggerActiveSession(undefined, false).unwrap();
       const { trackingActive, intervalSeconds, checkInIso, checkOutIso } =
         extractSessionPayload(res);
 
@@ -185,7 +195,7 @@ export function useActiveSessionBootstrap() {
         );
         await launchWatcher(intervalSeconds);
         await flushQueueNow(true);
-      } else if (trackingActive === false && isOnDuty) {
+      } else if (trackingActive === false && isOnDutyRef.current) {
         // Server confirmed duty session is no longer active
         await stopBackgroundTracking();
         dispatch(endDutySession({ checkOutIso: checkOutIso || null }));
@@ -199,7 +209,6 @@ export function useActiveSessionBootstrap() {
     dispatch,
     flushQueueNow,
     isAuthenticated,
-    isOnDuty,
     launchWatcher,
     token,
     triggerActiveSession,
@@ -269,11 +278,13 @@ export function useGeoTracking() {
 
   const checkInAndStartTracking = useCallback(async () => {
     const nowIso = new Date().toISOString();
-    dispatch(startDutySession({ checkInIso: nowIso, trackingStatus: "requesting" }));
+    dispatch(setGpsError(null));
+    dispatch(setTrackingStatus("requesting"));
 
     try {
       const initialPoint = await getCurrentOneShotPosition();
       dispatch(setPermissionState("granted"));
+      dispatch(updateCurrentPosition(initialPoint));
 
       const res = await checkInApi({
         lat: initialPoint.lat,
@@ -307,7 +318,7 @@ export function useGeoTracking() {
         msg = "GPS lock timed out. Please tap retry.";
       }
       await stopBackgroundTracking();
-      dispatch(endDutySession({ checkOutIso: null }));
+      dispatch(setTrackingStatus("idle"));
       dispatch(setGpsError(msg));
       toast.error(msg);
     }

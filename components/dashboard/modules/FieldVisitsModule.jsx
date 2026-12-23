@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import { MapPin, Clock, CheckCircle2, Plus, Building2, Loader2 } from "lucide-react";
 import {
@@ -16,7 +17,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
 export function FieldVisitsModule() {
-  const { data: visitsRes, isLoading } = useGetFieldVisitsQuery();
+  const { socketConnected } = useSelector((state) => state.tracking);
+  const { data: visitsRes, isLoading } = useGetFieldVisitsQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 8000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const [createFieldVisit, { isLoading: isSaving }] = useCreateFieldVisitMutation();
   const [completeVisit] = useCompleteFieldVisitMutation();
 

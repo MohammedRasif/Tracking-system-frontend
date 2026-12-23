@@ -17,6 +17,7 @@ const API_BASE_URL = resolveApiBaseUrl();
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: API_BASE_URL || "/api/v1",
   credentials: "include",
+  cache: "no-store",
   prepareHeaders: (headers, { getState }) => {
     const token = getState()?.auth?.token;
     if (token) {

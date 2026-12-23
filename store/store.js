@@ -1,4 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
+import { setupListeners } from "@reduxjs/toolkit/query";
 import authReducer from "./slices/authSlice";
 import trackingReducer from "./slices/trackingSlice";
 import appDataReducer from "./slices/appDataSlice";
@@ -20,3 +21,6 @@ export function makeStore() {
 }
 
 export const store = makeStore();
+
+// Enables RTK Query refetchOnFocus & refetchOnReconnect across all tabs/devices
+setupListeners(store.dispatch);

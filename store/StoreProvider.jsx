@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { Provider, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { store } from "./store";
+import { baseApi } from "./api/baseApi";
 import { hydrateAuth, hydrateFromNativePreferences } from "./slices/authSlice";
 import {
   endDutySession,
@@ -73,17 +74,29 @@ function RuntimeBootstrap() {
     };
     const onLocationBroadcast = (payload) => {
       store.dispatch(updateEmployeeLiveLocation(payload));
+      store.dispatch(baseApi.util.invalidateTags(["Locations"]));
     };
     const onTrackingStatus = (payload) => {
       store.dispatch(updateEmployeeTrackingStatus(payload));
+      store.dispatch(
+        baseApi.util.invalidateTags(["Overview", "Attendance", "Locations", "Notifications"])
+      );
+    };
+    const onAttendanceUpdated = () => {
+      store.dispatch(baseApi.util.invalidateTags(["Overview", "Attendance", "Locations"]));
+    };
+    const onFieldVisitUpdated = () => {
+      store.dispatch(baseApi.util.invalidateTags(["FieldVisits", "Notifications", "Overview"]));
     };
     const onNotificationNew = (payload) => {
       store.dispatch(pushLiveNotification(payload));
+      store.dispatch(baseApi.util.invalidateTags(["Notifications", "Overview"]));
     };
     const onTrackingStop = async (payload) => {
       // Server explicitly commanded tracking stop (e.g. admin ended shift or check-out confirmed)
       await stopBackgroundTracking();
       store.dispatch(endDutySession({ checkOutIso: new Date().toISOString() }));
+      store.dispatch(baseApi.util.invalidateTags(["Attendance", "Overview", "Locations"]));
       toast.info(payload?.message || "Duty tracking stopped by server.");
     };
 
@@ -91,6 +104,11 @@ function RuntimeBootstrap() {
     socket.on("disconnect", onDisconnect);
     socket.on("employee:location_broadcast", onLocationBroadcast);
     socket.on("employee:tracking_status", onTrackingStatus);
+    socket.on("attendance:updated", onAttendanceUpdated);
+    socket.on("employee:check_in", onTrackingStatus);
+    socket.on("employee:check_out", onTrackingStatus);
+    socket.on("field_visit:created", onFieldVisitUpdated);
+    socket.on("field_visit:updated", onFieldVisitUpdated);
     socket.on("notification:new", onNotificationNew);
     socket.on("tracking:stop", onTrackingStop);
 
@@ -103,6 +121,11 @@ function RuntimeBootstrap() {
       socket.off("disconnect", onDisconnect);
       socket.off("employee:location_broadcast", onLocationBroadcast);
       socket.off("employee:tracking_status", onTrackingStatus);
+      socket.off("attendance:updated", onAttendanceUpdated);
+      socket.off("employee:check_in", onTrackingStatus);
+      socket.off("employee:check_out", onTrackingStatus);
+      socket.off("field_visit:created", onFieldVisitUpdated);
+      socket.off("field_visit:updated", onFieldVisitUpdated);
       socket.off("notification:new", onNotificationNew);
       socket.off("tracking:stop", onTrackingStop);
       disconnectSocket();

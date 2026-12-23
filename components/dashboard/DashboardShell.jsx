@@ -50,7 +50,13 @@ export function DashboardShell({ role = "admin", children }) {
 
   const user = useSelector((state) => state.auth.user);
   const liveNotifications = useSelector((state) => state.appData.liveNotifications);
-  const { data: notificationsRes } = useGetNotificationsQuery();
+  const { socketConnected } = useSelector((state) => state.tracking);
+  const { data: notificationsRes } = useGetNotificationsQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 6000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const [logoutApi] = useLogoutApiMutation();
 
   const apiNotifications = Array.isArray(notificationsRes?.data)

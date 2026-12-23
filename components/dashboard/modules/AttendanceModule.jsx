@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
   Download,
@@ -22,7 +23,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export function AttendanceModule() {
   const [search, setSearch] = useState("");
-  const { data: attendanceRes, isLoading } = useGetAttendanceQuery();
+  const { socketConnected } = useSelector((state) => state.tracking);
+  const { data: attendanceRes, isLoading } = useGetAttendanceQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 5000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
 
   const records = useMemo(() => {
     const raw = attendanceRes?.data || (Array.isArray(attendanceRes) ? attendanceRes : []);

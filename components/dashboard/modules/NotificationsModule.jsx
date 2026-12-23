@@ -15,7 +15,13 @@ import { Badge } from "@/components/ui/badge";
 
 export function NotificationsModule() {
   const liveNotifications = useSelector((state) => state.appData.liveNotifications);
-  const { data: notifRes, isLoading } = useGetNotificationsQuery();
+  const { socketConnected } = useSelector((state) => state.tracking);
+  const { data: notifRes, isLoading } = useGetNotificationsQuery(undefined, {
+    pollingInterval: socketConnected ? 0 : 6000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const [markRead] = useMarkNotificationReadApiMutation();
   const [markAllRead] = useMarkAllNotificationsReadApiMutation();
 
